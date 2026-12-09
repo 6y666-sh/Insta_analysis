@@ -7,8 +7,11 @@ import { formatKstDateTime } from "@/lib/dates";
 import { CONTENT_TYPE_LABEL } from "@/lib/types";
 import { isValidMonth, lastCompletedMonth, monthLabel, shortDay } from "@/lib/monthly/months";
 import { ensureLatestMonthlyReport } from "@/lib/monthly";
-import type { MonthlyPostCard } from "@/lib/monthly/types";
-import { regenerateMonthlyReportAction } from "@/app/actions";
+import { refsOf, type HitCard, type MonthlyPostCard } from "@/lib/monthly/types";
+import { fillMenu, type Formula } from "@/lib/formulas";
+import { TOPICS } from "@/lib/formulas/topics";
+import type { ContentType } from "@/lib/types";
+import { regenerateMonthlyReportAction, saveMonthlyInputAction } from "@/app/actions";
 import { Card } from "@/components/ui";
 import { HBars } from "@/components/HBars";
 import { TypeTile } from "@/components/monthly/TypeTile";
@@ -65,8 +68,78 @@ function PostCard({ p, rank }: { p: MonthlyPostCard; rank: string }) {
   );
 }
 
-export default async function MonthlyReportPage({ params }: { params: Promise<{ month: string }> }) {
+function HitCardView({ h }: { h: HitCard }) {
+  return (
+    <a href={h.permalink} target="_blank" rel="noreferrer" className="flex flex-col overflow-hidden rounded-xl border border-neutral-200 hover:border-blue-400">
+      <TypeTile type={h.contentType} size="lg" badge={h.source === "hashtag" ? "#" : undefined} />
+      <div className="flex flex-1 flex-col gap-0.5 p-2.5">
+        <div className="truncate text-[11px] text-neutral-500">{h.ownerLabel}</div>
+        <div className="line-clamp-2 text-sm font-semibold text-neutral-900">{h.title}</div>
+        <div className="text-lg font-extrabold leading-tight text-blue-700">{h.liftText}</div>
+        <div className="text-xs text-neutral-500">
+          좋아요·댓글 {h.reactions.toLocaleString("ko-KR")}개{h.per100 !== null ? ` · 팔로워 100명 중 ${h.per100}명` : ""}
+        </div>
+        <div className="mt-auto pt-1 text-[11px] text-neutral-500">{h.topicLabel}</div>
+        <span className="text-sm font-medium text-blue-700">인스타에서 보기 ↗</span>
+      </div>
+    </a>
+  );
+}
+
+function FormulaCardView({ f, uses }: { f: Formula; uses: number }) {
+  return (
+    <div className="min-w-0 rounded-xl border border-neutral-200 p-3">
+      <div className="flex gap-3">
+        <TypeTile type={f.contentType} size="sm" />
+        <div className="min-w-0 flex-1">
+          <div className="text-base font-extrabold leading-snug text-neutral-900">{f.name}</div>
+          <div className="mt-0.5 flex flex-wrap gap-1 text-[11px]">
+            <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-700">{TOPICS[f.topic].label}</span>
+            {f.evidenceCount > 0 ? (
+              <span className="rounded-full bg-blue-50 px-2 py-0.5 font-semibold text-blue-700">
+                근거 {f.evidenceCount}개 · 평소의 {f.avgLift.toFixed(1)}배
+              </span>
+            ) : (
+              <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-500">기본 공식</span>
+            )}
+            {f.weak && f.evidenceCount > 0 && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">근거 적음</span>}
+            {uses > 0 && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-800">이번 달 {uses}개에 씀</span>}
+          </div>
+        </div>
+      </div>
+      <p className="mt-2 text-sm text-neutral-700">{f.summary}</p>
+      <ol className="mt-2 space-y-1">
+        {f.steps.map((s, i) => (
+          <li key={i} className="flex gap-2 text-sm text-neutral-800">
+            <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-neutral-900 text-[11px] font-bold text-white">{i + 1}</span>
+            <span className="min-w-0">{fillMenu(s, "○○")}</span>
+          </li>
+        ))}
+      </ol>
+      {f.refs.length > 0 && (
+        <ul className="mt-2 space-y-1">
+          {f.refs.slice(0, 2).map((r, i) => (
+            <li key={i} className="min-w-0">
+              <a href={r.permalink} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-2 rounded-lg bg-neutral-50 p-1.5 text-xs hover:bg-blue-50">
+                <TypeTile type={r.contentType} size="sm" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium text-neutral-900">{r.label}</span>
+                  <span className="block font-bold text-blue-700">{r.liftText} ↗</span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+const typeCount = (plan: { contentType: ContentType }[], t: ContentType) => plan.filter((p) => p.contentType === t).length;
+
+export default async function MonthlyReportPage({ params, searchParams }: { params: Promise<{ month: string }>; searchParams: Promise<{ saved?: string }> }) {
   const { month } = await params;
+  const { saved } = await searchParams;
   if (!isValidMonth(month)) notFound();
   const account = await requireAccount();
   if (month === lastCompletedMonth(new Date())) await ensureLatestMonthlyReport(account);
@@ -76,17 +149,144 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
   const s = d.summary;
   const remaining = d.plan.filter((p) => !d.drafts[p.id]).length;
   const growthTotal = d.growthEvents.reduce((a, e) => a + e.gain, 0);
+  const profile = await getStore().getStoreProfile(account.id);
+  const storeName = profile?.storeName || account.name || account.username;
 
   return (
     <div className="space-y-4">
-      {/* 1. 한 줄 결론 + 큰 숫자 */}
+      {/* 1. 이번 달 게시물 한눈에 */}
       <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-200">
         <div className="text-xs text-neutral-500">
-          {account.name ?? account.username} · {month.slice(0, 4)}년 {monthLabel(month)} 리포트
+          {storeName} · {d.planMonth.slice(0, 4)}년 {monthLabel(d.planMonth)}
         </div>
         <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-neutral-900">{d.headline}</h1>
+            <h1 className="text-3xl font-extrabold tracking-tight text-neutral-900">
+              {monthLabel(d.planMonth)} 게시물 {d.plan.length}개
+            </h1>
+            <p className="mt-1 text-sm text-neutral-600">
+              {d.hitsTotal ? `같은 업종 잘된 게시물 ${d.hitsTotal}개에서 뽑은 공식으로 만들었어요` : "업종 공식으로 만들었어요"}
+            </p>
+          </div>
+          <div className="rounded-2xl bg-blue-600 px-4 py-2 text-white">
+            <span className="text-3xl font-extrabold">{remaining === 0 ? "완성" : `${d.plan.length - remaining}/${d.plan.length}`}</span>
+            <span className="ml-1 text-sm font-semibold">초안</span>
+          </div>
+        </div>
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <Kpi label="릴스" value={`${typeCount(d.plan, "reels")}개`} change={<span className="text-neutral-500">새 손님 모으기</span>} />
+          <Kpi label="넘겨 보는 사진" value={`${typeCount(d.plan, "carousel")}개`} change={<span className="text-neutral-500">저장 늘리기</span>} />
+          <Kpi label="사진 1장" value={`${typeCount(d.plan, "photo")}개`} change={<span className="text-neutral-500">댓글 늘리기</span>} />
+        </div>
+        {saved === "profile" && <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">가게 정보를 저장하고 게시물 계획을 우리 가게에 맞게 다시 짰어요.</p>}
+        {d.usedProfile === false && (
+          <Link href="/onboarding" className="mt-3 block rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-900">
+            가게 정보를 5분만 넣어 주시면 우리 가게 메뉴·말투로 다시 만들어 드려요 →
+          </Link>
+        )}
+      </section>
+
+      {/* 2. 이번 달 정보 (매달 1일 입력) */}
+      <Card title={`${monthLabel(d.planMonth)} 정보`} subtitle="없으면 비워 두세요. 저장하면 게시물 계획을 다시 짜요 (그대로인 게시물의 초안은 남아요).">
+        <form action={saveMonthlyInputAction} className="space-y-2">
+          <input type="hidden" name="month" value={month} />
+          <label className="block text-xs text-neutral-500">
+            신메뉴·시즌 메뉴 (쉼표로 나눠서, 3개까지)
+            <input name="newMenus" defaultValue={d.usedInput?.newMenus.join(", ") ?? ""} placeholder="예: 뱅쇼 라떼, 밤 소금빵" className="mt-1 w-full rounded-xl border border-neutral-300 px-3 py-2.5 text-[15px]" maxLength={100} />
+          </label>
+          <label className="block text-xs text-neutral-500">
+            행사·예약 (2개까지)
+            <input name="events" defaultValue={d.usedInput?.events.join(", ") ?? ""} placeholder="예: 크리스마스 케이크 예약" className="mt-1 w-full rounded-xl border border-neutral-300 px-3 py-2.5 text-[15px]" maxLength={100} />
+          </label>
+          <label className="block text-xs text-neutral-500">
+            쉬는 날 (날짜만)
+            <input name="closedDays" defaultValue={d.usedInput?.closedDays.join(", ") ?? ""} placeholder="예: 25, 31" className="mt-1 w-full rounded-xl border border-neutral-300 px-3 py-2.5 text-[15px]" maxLength={60} />
+          </label>
+          <button type="submit" className="w-full rounded-xl bg-neutral-900 py-3 text-sm font-semibold text-white">
+            저장하고 계획 다시 짜기
+          </button>
+        </form>
+      </Card>
+
+      {/* 3. 같은 업종 잘된 게시물 → 공식 */}
+      {d.hits && d.hits.length > 0 && (
+        <Card title="요즘 같은 업종에서 잘된 게시물" subtitle="계정 규모에 비해 반응이 컸던 게시물이에요. 카드를 누르면 인스타에서 바로 봐요.">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {d.hits.map((h) => (
+              <HitCardView key={h.id} h={h} />
+            ))}
+          </div>
+          <p className="mt-2 text-[11px] text-neutral-500">평소의 몇 배 = 그 계정(해시태그는 같은 해시태그) 게시물의 보통 좋아요·댓글과 비교한 값</p>
+        </Card>
+      )}
+
+      {d.formulas && d.formulas.length > 0 && (
+        <Card title="이번 달 쓰는 공식" subtitle="잘된 게시물들의 공통 구성이에요. 문장이 아니라 순서라서 그대로 따라 해도 베끼기가 아니에요.">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {d.formulas.map((f) => (
+              <FormulaCardView key={f.id} f={f} uses={d.plan.filter((p) => p.formulaId === f.id).length} />
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {/* 4. 다음 달 게시물 → 초안 만들기 */}
+      <section className="rounded-2xl border-2 border-blue-600 bg-white p-4 shadow-sm">
+        <h2 className="text-xl font-extrabold text-neutral-900">{monthLabel(d.planMonth)}에 올릴 게시물 {d.plan.length}개</h2>
+        <p className="mt-0.5 text-xs text-neutral-500">
+          위 공식에 우리 가게 정보를 넣어 {d.planSource === "ai" ? "AI가" : "기본 규칙으로"} 짰어요. 하나씩 또는 한 번에 실제 게시물(캡션·해시태그·릴스 대본·촬영 목록)로 만들 수 있어요.
+        </p>
+        <div className="mt-3">
+          <DraftAllButton month={month} remaining={remaining} />
+        </div>
+        <ol className="mt-4 space-y-3">
+          {d.plan.map((p) => {
+            const draft = d.drafts[p.id];
+            return (
+              <li key={p.id} className="rounded-xl border border-neutral-200 p-3">
+                <div className="flex gap-3">
+                  <TypeTile type={p.contentType} />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-bold text-blue-700">
+                      {shortDay(p.date)} {p.time}
+                    </div>
+                    <div className="text-base font-bold text-neutral-900">{p.topic}</div>
+                    <div className="mt-0.5 flex flex-wrap gap-1 text-[11px]">
+                      <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-700">{CONTENT_TYPE_LABEL[p.contentType]}</span>
+                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">목적: {p.goal}</span>
+                      {p.formulaName && <span className="rounded-full bg-blue-50 px-2 py-0.5 text-blue-700">공식: {p.formulaName}</span>}
+                      {draft && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-800">게시물 완성</span>}
+                    </div>
+                  </div>
+                </div>
+                <p className="mt-2 text-sm text-neutral-700">왜? {p.reason}</p>
+                {refsOf(p).map((r, i) => (
+                  <a key={i} href={r.permalink} target="_blank" rel="noreferrer" className="mt-1 block truncate text-xs text-blue-700">
+                    근거 게시물: {r.label}
+                    {r.liftText ? ` (${r.liftText})` : ""} ↗
+                  </a>
+                ))}
+                {draft && <DraftView draft={draft} />}
+                <DraftButton month={month} itemId={p.id} made={!!draft} />
+              </li>
+            );
+          })}
+        </ol>
+        <p className="mt-3 text-[11px] text-neutral-500">
+          근거 게시물은 구성만 참고하고 문장은 새로 써요. 입력하지 않은 가격·혜택은 [가격]처럼 빈칸으로 남기니 직접 채워 주세요.
+        </p>
+      </section>
+
+      {/* 5. 지난달 우리 가게 확인 */}
+      <h2 className="pt-2 text-lg font-extrabold text-neutral-900">지난달 우리 가게 확인</h2>
+      {/* 5-1. 지난달 우리 가게 성과 */}
+      <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-200">
+        <div className="text-xs text-neutral-500">
+          {account.name ?? account.username} · {month.slice(0, 4)}년 {monthLabel(month)} 성과
+        </div>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-2xl font-extrabold tracking-tight text-neutral-900">{d.headline}</h3>
             <p className="mt-1 text-sm text-neutral-600">{d.subline}</p>
           </div>
           {s.followerDelta !== null && (
@@ -175,7 +375,7 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
       </Card>
 
       {/* 4. 잘된 게시물 */}
-      <Card title="이번 달 잘된 게시물" subtitle="카드를 눌러 인스타그램에서 바로 볼 수 있어요. 주황 테두리는 경쟁 가게예요.">
+      <Card title="지난달 우리 가게에서 잘된 게시물" subtitle="카드를 눌러 인스타그램에서 바로 볼 수 있어요. 주황 테두리는 경쟁 가게예요.">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {d.myTopPosts.map((p, i) => (
             <PostCard key={p.id} p={p} rank={`${i + 1}위`} />
@@ -203,55 +403,10 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
         )}
       </Card>
 
-      {/* 6. 다음 달 제안 콘텐츠 목록 → 게시물 만들기 */}
-      <section className="rounded-2xl border-2 border-blue-600 bg-white p-4 shadow-sm">
-        <h2 className="text-xl font-extrabold text-neutral-900">{monthLabel(d.planMonth)}에 올릴 게시물 {d.plan.length}개</h2>
-        <p className="mt-0.5 text-xs text-neutral-500">
-          위 분석을 바탕으로 {d.planSource === "ai" ? "AI가" : "기본 규칙으로"} 골랐어요. 하나씩 또는 한 번에 실제 게시물(캡션·해시태그·릴스 대본·촬영 목록)로 만들 수 있어요.
-        </p>
-        <div className="mt-3">
-          <DraftAllButton month={month} remaining={remaining} />
-        </div>
-        <ol className="mt-4 space-y-3">
-          {d.plan.map((p) => {
-            const draft = d.drafts[p.id];
-            return (
-              <li key={p.id} className="rounded-xl border border-neutral-200 p-3">
-                <div className="flex gap-3">
-                  <TypeTile type={p.contentType} />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-bold text-blue-700">
-                      {shortDay(p.date)} {p.time}
-                    </div>
-                    <div className="text-base font-bold text-neutral-900">{p.topic}</div>
-                    <div className="mt-0.5 flex flex-wrap gap-1 text-[11px]">
-                      <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-700">{CONTENT_TYPE_LABEL[p.contentType]}</span>
-                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">목적: {p.goal}</span>
-                      {draft && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-800">게시물 완성</span>}
-                    </div>
-                  </div>
-                </div>
-                <p className="mt-2 text-sm text-neutral-700">왜? {p.reason}</p>
-                {p.ref && (
-                  <a href={p.ref.permalink} target="_blank" rel="noreferrer" className="mt-1 block truncate text-xs text-blue-700">
-                    참고 게시물: {p.ref.label} ↗
-                  </a>
-                )}
-                {draft && <DraftView draft={draft} />}
-                <DraftButton month={month} itemId={p.id} made={!!draft} />
-              </li>
-            );
-          })}
-        </ol>
-        <p className="mt-3 text-[11px] text-neutral-500">
-          경쟁 가게 게시물은 구성만 참고하고 문장은 새로 써요. 가격·혜택은 [가격]처럼 빈칸으로 남기니 직접 채워 주세요.
-        </p>
-      </section>
-
       <form action={regenerateMonthlyReportAction} className="text-center">
         <input type="hidden" name="month" value={month} />
         <button type="submit" className="text-xs text-neutral-400 underline">
-          최신 데이터로 리포트 다시 만들기 (만든 게시물은 지워져요)
+          최신 데이터로 처음부터 다시 만들기 (만든 초안은 지워져요)
         </button>
       </form>
       <p className="text-center text-[11px] text-neutral-400">{formatKstDateTime(report.generatedAt)} 생성</p>

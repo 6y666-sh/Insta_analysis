@@ -1,4 +1,5 @@
-import type { ContentType, MyPost, Post, Profile } from "../types";
+import type { Category, ContentType, MyPost, Post, Profile } from "../types";
+import type { HashtagPost } from "../hashtags";
 import { graphVersion } from "../config";
 
 /**
@@ -172,4 +173,47 @@ export async function fetchMyPosts(igUserId: string, username: string, accessTok
     posts.push({ ...toPost(m, username), ...(await fetchMediaInsights(m.id, accessToken)) });
   }
   return posts;
+}
+
+/** 해시태그 이름 → 해시태그 id. 이 호출이 7일 30개 한도에 잡힙니다 */
+export async function hashtagSearch(igUserId: string, accessToken: string, tag: string, fetchImpl: typeof fetch = fetch): Promise<string | null> {
+  const res = await graphGet<{ data: { id: string }[] }>("ig_hashtag_search", { user_id: igUserId, q: tag, access_token: accessToken }, fetchImpl);
+  return res.data[0]?.id ?? null;
+}
+
+interface RawHashtagMedia {
+  id: string;
+  caption?: string;
+  like_count?: number;
+  comments_count?: number;
+  media_type?: "IMAGE" | "VIDEO" | "CAROUSEL_ALBUM";
+  permalink?: string;
+  timestamp: string;
+}
+
+/** 해시태그 인기 게시물 (한 번에 최대 50개). 아이디·팔로워 수는 API가 주지 않습니다 */
+export async function hashtagTopMedia(
+  hashtagId: string,
+  igUserId: string,
+  accessToken: string,
+  meta: { sourceId: string; category: Category; tag: string },
+  fetchImpl: typeof fetch = fetch,
+): Promise<HashtagPost[]> {
+  const res = await graphGet<{ data: RawHashtagMedia[] }>(
+    `${hashtagId}/top_media`,
+    { user_id: igUserId, fields: "id,caption,like_count,comments_count,media_type,permalink,timestamp", limit: "50", access_token: accessToken },
+    fetchImpl,
+  );
+  return res.data.map((m) => ({
+    id: m.id,
+    sourceId: meta.sourceId,
+    category: meta.category,
+    tag: meta.tag,
+    caption: m.caption ?? "",
+    contentType: toContentType(m),
+    likeCount: m.like_count ?? null,
+    commentsCount: m.comments_count ?? 0,
+    permalink: m.permalink ?? `https://www.instagram.com/explore/tags/${encodeURIComponent(meta.tag)}/`,
+    timestamp: new Date(m.timestamp).toISOString(),
+  }));
 }

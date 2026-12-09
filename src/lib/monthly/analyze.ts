@@ -1,3 +1,4 @@
+import { cutText } from "../format";
 import type { ContentType, MyPost, Post } from "../types";
 import { CONTENT_TYPE_LABEL } from "../types";
 import type { AccountData } from "../data";
@@ -51,7 +52,7 @@ const fmt = (n: number) => Math.round(n).toLocaleString("ko-KR");
 
 function title(caption: string): string {
   const line = firstLineOf(caption);
-  return line.length > 40 ? `${line.slice(0, 40)}…` : line || "(캡션 없음)";
+  return Array.from(line).length > 40 ? `${cutText(line, 40)}…` : line || "(캡션 없음)";
 }
 
 /** 하루 단위 팔로워 증감: 날짜 → 전날 대비 증가 수 */

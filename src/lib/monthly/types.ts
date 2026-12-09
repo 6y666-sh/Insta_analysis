@@ -1,4 +1,6 @@
 import type { ContentType } from "../types";
+import type { Formula } from "../formulas";
+import type { MonthlyInput } from "../profile/types";
 
 /** 팔로워를 늘린 게시물: 올린 다음 날 팔로워가 평소보다 크게 늘어난 경우 */
 export interface GrowthEvent {
@@ -60,6 +62,15 @@ export interface MonthlySummary {
   prevReactionsPer100: number | null;
 }
 
+/** 근거로 삼은 업종 잘된 게시물 */
+export interface PlanRef {
+  label: string;
+  permalink: string;
+  caption: string;
+  /** "평소의 3.4배" */
+  liftText?: string;
+}
+
 /** 다음 달에 올릴 게시물 하나 (제안 목록) */
 export interface ContentPlanItem {
   id: string;
@@ -69,7 +80,37 @@ export interface ContentPlanItem {
   topic: string;
   goal: string;
   reason: string;
-  ref: { label: string; permalink: string; caption: string } | null;
+  /** 쓴 공식 (v2). 예전 리포트에는 없을 수 있음 */
+  formulaId?: string;
+  formulaName?: string;
+  /** 이 게시물의 주인공 메뉴(디자인·시술) */
+  menu?: string;
+  /** 공식 구성 순서에 가게 메뉴를 넣은 것 */
+  steps?: string[];
+  /** 근거 게시물 (v2) */
+  refs?: PlanRef[];
+  /** 예전 리포트(경쟁 가게 참고 게시물 1개) */
+  ref?: PlanRef | null;
+}
+
+/** 예전 리포트와 새 리포트 모두에서 근거 게시물 목록 꺼내기 */
+export function refsOf(item: ContentPlanItem): PlanRef[] {
+  return item.refs ?? (item.ref ? [item.ref] : []);
+}
+
+/** 화면에 보여 줄 업종 잘된 게시물 카드 */
+export interface HitCard {
+  id: string;
+  source: "benchmark" | "hashtag";
+  ownerLabel: string;
+  contentType: ContentType;
+  title: string;
+  topicLabel: string;
+  permalink: string;
+  timestamp: string;
+  reactions: number;
+  liftText: string;
+  per100: number | null;
 }
 
 export interface ReelScene {
@@ -111,6 +152,14 @@ export interface MonthlyReportData {
   plan: ContentPlanItem[];
   planSource: "ai" | "rule";
   drafts: Record<string, ContentDraft>;
+  /** v2: 같은 업종 잘된 게시물 (보여 주기용 상위 몇 개) */
+  hits?: HitCard[];
+  hitsTotal?: number;
+  /** v2: 이번 달 쓴 업종 공식 */
+  formulas?: Formula[];
+  /** v2: 계획을 만들 때 쓴 사장님 입력 */
+  usedProfile?: boolean;
+  usedInput?: MonthlyInput | null;
 }
 
 export interface MonthlyReport {

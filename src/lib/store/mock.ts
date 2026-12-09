@@ -2,6 +2,9 @@ import type { Account, Benchmark, BenchmarkStrategy, Category, Competitor, Daily
 import type { LoginInput, Store } from "./types";
 import type { MonthlyReport, MonthlyReportSummary } from "../monthly/types";
 import { generateAccount, withMockInsights } from "../mock/generate";
+import type { MonthlyInput, StoreProfile } from "../profile/types";
+import type { HashtagPost, HashtagSource } from "../hashtags";
+import type { FormulaSet } from "../formulas";
 
 export const DEMO_ACCOUNT_ID = "demo";
 
@@ -22,6 +25,12 @@ interface MockDb {
   benchmarkPosts: Map<string, Map<string, Post>>;
   strategies: Map<string, BenchmarkStrategy>;
   monthlyReports: Map<string, Map<string, MonthlyReport>>;
+  profiles: Map<string, StoreProfile>;
+  monthlyInputs: Map<string, MonthlyInput>;
+  hashtagSources: Map<string, HashtagSource>;
+  hashtagPosts: Map<string, HashtagPost>;
+  hashtagUsage: { igUserId: string; tag: string; at: string }[];
+  formulaSets: Map<string, FormulaSet>;
   seq: number;
 }
 
@@ -50,6 +59,12 @@ function seed(): MockDb {
     benchmarkPosts: new Map(),
     strategies: new Map(),
     monthlyReports: new Map(),
+    profiles: new Map(),
+    monthlyInputs: new Map(),
+    hashtagSources: new Map(),
+    hashtagPosts: new Map(),
+    hashtagUsage: [],
+    formulaSets: new Map(),
     seq: 1,
   };
   const me = generateAccount("my_cafe_demo", { category: "cafe", days: 60, now, postsPerWeek: 1.5, baseFollowers: 1800, mix: [0.75, 0.1, 0.15], displayName: "우리동네 카페 (데모)" });
@@ -83,7 +98,57 @@ function seed(): MockDb {
     db.competitorPosts.set(id, toMap(data.posts, (p) => p.id));
   }
   seedBenchmarks(db, now);
+  seedHashtags(db, now);
+  db.profiles.set(DEMO_ACCOUNT_ID, DEMO_PROFILE);
   return db;
+}
+
+/** 체험 모드 데모 가게 정보 (사장님이 가입 때 넣는 값의 예시) */
+const DEMO_PROFILE: StoreProfile = {
+  storeName: "우리동네 카페",
+  area: "망원동",
+  menus: [
+    { name: "소금빵", price: "3,800원" },
+    { name: "아인슈페너", price: "6,000원" },
+    { name: "딸기 라떼", price: "6,500원" },
+  ],
+  tone: "friendly",
+  emoji: "many",
+  canShoot: { kitchen: true, customers: true, ownerFace: false, video: true },
+  shootsPerMonth: 4,
+  bannedWords: [],
+  updatedAt: new Date(0).toISOString(),
+};
+
+/** 체험 모드용 해시태그 인기 게시물 (가상) */
+const DEMO_HASHTAGS: Record<Category, string[]> = {
+  cafe: ["카페신메뉴", "디저트카페", "동네카페"],
+  nail: ["네일아트", "겨울네일", "젤네일"],
+  beauty: ["속눈썹펌", "피부관리", "헤어스타그램"],
+};
+
+function seedHashtags(db: MockDb, now: Date) {
+  for (const category of Object.keys(DEMO_HASHTAGS) as Category[]) {
+    for (const tag of DEMO_HASHTAGS[category]) {
+      const id = `h${db.seq++}`;
+      db.hashtagSources.set(id, { id, category, tag, active: true });
+      const data = generateAccount(`hashtag_${tag}`, { category, days: 30, now, postsPerWeek: 7, baseFollowers: 15000, mix: [0.25, 0.45, 0.3] });
+      for (const p of data.posts) {
+        db.hashtagPosts.set(`${id}|${p.id}`, {
+          id: p.id,
+          sourceId: id,
+          category,
+          tag,
+          caption: p.caption,
+          contentType: p.contentType,
+          likeCount: p.likeCount,
+          commentsCount: p.commentsCount,
+          permalink: `https://www.instagram.com/explore/tags/${encodeURIComponent(tag)}/`,
+          timestamp: p.timestamp,
+        });
+      }
+    }
+  }
 }
 
 /**
@@ -280,5 +345,41 @@ export class MockStore implements Store {
     const map = db().monthlyReports.get(accountId) ?? new Map();
     map.set(report.month, report);
     db().monthlyReports.set(accountId, map);
+  }
+
+  async getStoreProfile(accountId: string) {
+    return db().profiles.get(accountId) ?? null;
+  }
+  async saveStoreProfile(accountId: string, profile: StoreProfile) {
+    db().profiles.set(accountId, profile);
+  }
+  async getMonthlyInput(accountId: string, month: string) {
+    return db().monthlyInputs.get(`${accountId}|${month}`) ?? null;
+  }
+  async saveMonthlyInput(accountId: string, input: MonthlyInput) {
+    db().monthlyInputs.set(`${accountId}|${input.month}`, input);
+  }
+
+  async listHashtagSources(category?: Category) {
+    return [...db().hashtagSources.values()].filter((h) => h.active && (!category || h.category === category));
+  }
+  async saveHashtagPosts(posts: HashtagPost[]) {
+    for (const p of posts) db().hashtagPosts.set(`${p.sourceId}|${p.id}`, p);
+  }
+  async getHashtagPosts(category: Category, sinceIso: string) {
+    return [...db().hashtagPosts.values()].filter((p) => p.category === category && p.timestamp >= sinceIso);
+  }
+  async getHashtagUsage(igUserId: string, sinceIso: string) {
+    return [...new Set(db().hashtagUsage.filter((u) => u.igUserId === igUserId && u.at >= sinceIso).map((u) => u.tag))];
+  }
+  async recordHashtagUsage(igUserId: string, tag: string) {
+    db().hashtagUsage.push({ igUserId, tag, at: new Date().toISOString() });
+  }
+
+  async getFormulaSet(category: Category, weekStart: string) {
+    return db().formulaSets.get(`${category}|${weekStart}`) ?? null;
+  }
+  async saveFormulaSet(set: FormulaSet) {
+    db().formulaSets.set(`${set.category}|${set.weekStart}`, set);
   }
 }

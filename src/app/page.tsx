@@ -8,6 +8,8 @@ import { followerChange } from "@/lib/analytics";
 import { addDays, formatWeekRange, kstDate, weekStartOf, inWeek } from "@/lib/dates";
 import { num, signed } from "@/lib/format";
 import { CONTENT_TYPE_LABEL } from "@/lib/types";
+import { getStore } from "@/lib/store";
+import { lastCompletedMonth } from "@/lib/monthly/months";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +25,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
   const account = await getCurrentAccount();
   if (!account) return <Landing error={error ? (ERRORS[error] ?? ERRORS.failed) : undefined} />;
 
-  const [report, data] = await Promise.all([ensureLatestReport(account), loadAccountData(account, 14)]);
+  const [report, data, profile] = await Promise.all([ensureLatestReport(account), loadAccountData(account, 14), getStore().getStoreProfile(account.id)]);
   const today = kstDate(new Date());
   const thisWeek = weekStartOf(new Date());
   const myChange = followerChange(data.me.snapshots, addDays(today, -7), today);
@@ -45,6 +47,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
           인스타 연결이 {expiresInDays <= 0 ? "만료됐어요" : `${expiresInDays}일 뒤 만료돼요`}. 눌러서 다시 연결해 주세요. 연결이 끊기면 매일 수집이 멈춰요.
         </a>
       )}
+
+      <Link href={profile ? `/monthly/${lastCompletedMonth(new Date())}` : "/onboarding"} className="block rounded-2xl bg-blue-600 p-4 text-white shadow-sm">
+        <div className="text-xs opacity-90">같은 업종 잘된 게시물로 만드는</div>
+        <div className="mt-0.5 text-xl font-extrabold">{profile ? "이번 달 게시물 12개 보기 →" : "가게 정보 5분 입력하고 게시물 받기 →"}</div>
+      </Link>
 
       <Card
         title="이번 주 리포트"

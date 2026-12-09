@@ -1,4 +1,7 @@
 import type { MonthlyReport, MonthlyReportSummary } from "../monthly/types";
+import type { MonthlyInput, StoreProfile } from "../profile/types";
+import type { HashtagPost, HashtagSource } from "../hashtags";
+import type { FormulaSet } from "../formulas";
 import type { Account, Benchmark, BenchmarkStrategy, Category, Competitor, DailySnapshot, MyPost, Post, Profile, ReportSummary, WeeklyReport } from "../types";
 
 export interface LoginInput {
@@ -53,4 +56,22 @@ export interface Store {
   listMonthlyReports(accountId: string): Promise<MonthlyReportSummary[]>;
   getMonthlyReport(accountId: string, month: string): Promise<MonthlyReport | null>;
   saveMonthlyReport(accountId: string, report: MonthlyReport): Promise<void>;
+
+  // 사장님이 직접 넣는 가게 정보 / 이번 달 정보
+  getStoreProfile(accountId: string): Promise<StoreProfile | null>;
+  saveStoreProfile(accountId: string, profile: StoreProfile): Promise<void>;
+  getMonthlyInput(accountId: string, month: string): Promise<MonthlyInput | null>;
+  saveMonthlyInput(accountId: string, input: MonthlyInput): Promise<void>;
+
+  // 업종 해시태그 인기 게시물 (공용)
+  listHashtagSources(category?: Category): Promise<HashtagSource[]>;
+  saveHashtagPosts(posts: HashtagPost[]): Promise<void>;
+  getHashtagPosts(category: Category, sinceIso: string): Promise<HashtagPost[]>;
+  /** 최근 검색한 해시태그 (7일 30개 한도 계산용) */
+  getHashtagUsage(igUserId: string, sinceIso: string): Promise<string[]>;
+  recordHashtagUsage(igUserId: string, tag: string): Promise<void>;
+
+  // 업종별 이번 주 공식 (공용, 주 1번)
+  getFormulaSet(category: Category, weekStart: string): Promise<FormulaSet | null>;
+  saveFormulaSet(set: FormulaSet): Promise<void>;
 }

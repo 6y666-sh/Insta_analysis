@@ -7,7 +7,7 @@ const ITEMS = [
   { href: "/", label: "홈", icon: "🏠" },
   { href: "/analysis", label: "경쟁 비교", icon: "📊" },
   { href: "/my-posts", label: "내 게시물", icon: "📷" },
-  { href: "/monthly", label: "리포트", icon: "📰" },
+  { href: "/monthly", label: "게시물 만들기", icon: "✍️" },
   { href: "/settings", label: "설정", icon: "⚙️" },
 ];
 

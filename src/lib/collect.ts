@@ -2,7 +2,8 @@ import type { Account, Profile, Post, MyPost } from "./types";
 import { isMockMode, MAX_COMPETITORS } from "./config";
 import { kstDate, addDays } from "./dates";
 import { getStore } from "./store";
-import { businessDiscovery, discoveryErrorMessage, fetchMyPosts, fetchMyProfile } from "./instagram/graph";
+import { businessDiscovery, discoveryErrorMessage, fetchMyPosts, fetchMyProfile, hashtagSearch, hashtagTopMedia } from "./instagram/graph";
+import { isHashtagCollectEnabled, pickHashtagsWithinLimit } from "./hashtags";
 import { generateAccount, isMockPersonalAccount } from "./mock/generate";
 import { nextColorSlot } from "./colors";
 
@@ -98,6 +99,53 @@ export function daysAgo(n: number): string {
   return addDays(kstDate(new Date()), -n);
 }
 
+async function collectorAccount(): Promise<{ account: Account; token: string } | null> {
+  const store = getStore();
+  const collectorId = process.env.BENCHMARK_COLLECTOR_ACCOUNT_ID ?? (await store.listAccountIds())[0];
+  if (!collectorId) return null;
+  const account = await store.getAccount(collectorId);
+  const token = account ? await store.getAccessToken(account.id) : null;
+  return account && token ? { account, token } : null;
+}
+
+/**
+ * 업종 해시태그 인기 게시물 수집 (주 1번, 모든 사장님 공용).
+ * Meta 앱 심사(Instagram Public Content Access) 승인 전에는 HASHTAG_COLLECT_ENABLED를 켜지 마세요.
+ * IG 계정 1개당 7일 동안 서로 다른 해시태그 30개까지만 검색할 수 있어서 남은 한도만큼만 검색합니다.
+ */
+export async function collectHashtags(): Promise<{ ok: number; failed: number; skipped?: string; overLimit?: string[] }> {
+  if (!isHashtagCollectEnabled()) return { ok: 0, failed: 0, skipped: "HASHTAG_COLLECT_ENABLED가 꺼져 있음 (Meta 앱 심사 후 켜기)" };
+  const store = getStore();
+  const collector = await collectorAccount();
+  if (!collector) return { ok: 0, failed: 0, skipped: "수집용 토큰 없음" };
+  const igUserId = collector.account.igUserId;
+  const sources = await store.listHashtagSources();
+  const used = await store.getHashtagUsage(igUserId, new Date(Date.now() - 7 * 86400000).toISOString());
+  const { run, skipped } = pickHashtagsWithinLimit(
+    sources.map((s) => s.tag),
+    used,
+  );
+  let ok = 0;
+  let failed = 0;
+  for (const source of sources.filter((s) => run.includes(s.tag))) {
+    try {
+      const hashtagId = await hashtagSearch(igUserId, collector.token, source.tag);
+      if (!used.includes(source.tag)) {
+        await store.recordHashtagUsage(igUserId, source.tag);
+        used.push(source.tag);
+      }
+      if (!hashtagId) continue;
+      const posts = await hashtagTopMedia(hashtagId, igUserId, collector.token, { sourceId: source.id, category: source.category, tag: source.tag });
+      await store.saveHashtagPosts(posts);
+      ok++;
+    } catch (e) {
+      console.error("해시태그 수집 실패", source.tag, e);
+      failed++;
+    }
+  }
+  return { ok, failed, overLimit: skipped.length ? skipped : undefined };
+}
+
 /**
  * 업종별 추천 계정 수집 (하루 1번, 모든 사장님 공용).
  * Business Discovery는 IG 비즈니스 계정 토큰이 있어야 해서,
@@ -105,11 +153,9 @@ export function daysAgo(n: number): string {
  */
 export async function collectBenchmarks(): Promise<{ ok: number; failed: number; skipped?: string }> {
   const store = getStore();
-  const collectorId = process.env.BENCHMARK_COLLECTOR_ACCOUNT_ID ?? (await store.listAccountIds())[0];
-  if (!collectorId) return { ok: 0, failed: 0, skipped: "연결된 계정 없음" };
-  const collector = await store.getAccount(collectorId);
-  const token = collector ? await store.getAccessToken(collector.id) : null;
-  if (!collector || !token) return { ok: 0, failed: 0, skipped: "수집용 토큰 없음" };
+  const c = await collectorAccount();
+  if (!c) return { ok: 0, failed: 0, skipped: "수집용 토큰 없음" };
+  const { account: collector, token } = c;
 
   const today = kstDate(new Date());
   let ok = 0;

@@ -11,8 +11,9 @@ import { getOrCreateStrategy } from "@/lib/benchmarks";
 import { loadInspireContext } from "@/lib/inspire";
 import { generateInspiration } from "@/lib/inspire/generate";
 import type { InspireResult } from "@/lib/inspire/types";
-import { createDrafts, generateMonthlyReport } from "@/lib/monthly";
-import { isValidMonth } from "@/lib/monthly/months";
+import { createDrafts, generateMonthlyReport, lastCompletedMonth, replan } from "@/lib/monthly";
+import { isValidMonth, shiftMonth } from "@/lib/monthly/months";
+import { parseClosedDays, splitList, type StoreProfile } from "@/lib/profile/types";
 import type { ContentDraft } from "@/lib/monthly/types";
 
 export interface AddState {
@@ -113,5 +114,59 @@ export async function regenerateMonthlyReportAction(form: FormData) {
   const month = String(form.get("month"));
   if (!account || !isValidMonth(month)) return;
   await generateMonthlyReport(account, month);
+  revalidatePath(`/monthly/${month}`);
+}
+
+const CATEGORIES: Category[] = ["cafe", "nail", "beauty"];
+
+/** 가입 입력(가게 정보) 저장 → 이번 달 계획을 가게 정보로 다시 만들고 게시물 화면으로 */
+export async function saveStoreProfileAction(form: FormData) {
+  const account = await getCurrentAccount();
+  if (!account) redirect("/");
+  const text = (k: string, max = 40) => String(form.get(k) ?? "").trim().slice(0, max);
+  const menus = Array.from({ length: 5 }, (_, i) => ({ name: text(`menu${i}`), price: text(`price${i}`, 20) })).filter((m) => m.name);
+  const shoots = Number(form.get("shootsPerMonth"));
+  const profile: StoreProfile = {
+    storeName: text("storeName") || account.name || account.username,
+    area: text("area", 20),
+    menus,
+    tone: form.get("tone") === "polite" ? "polite" : "friendly",
+    emoji: form.get("emoji") === "few" ? "few" : "many",
+    canShoot: {
+      kitchen: form.get("kitchen") === "on",
+      customers: form.get("customers") === "on",
+      ownerFace: form.get("ownerFace") === "on",
+      video: form.get("video") === "on",
+    },
+    shootsPerMonth: [2, 4, 8].includes(shoots) ? shoots : 4,
+    bannedWords: splitList(String(form.get("bannedWords") ?? ""), 20),
+    updatedAt: new Date().toISOString(),
+  };
+  const category = String(form.get("category")) as Category;
+  const store = getStore();
+  if (CATEGORIES.includes(category) && category !== account.category) await store.updateCategory(account.id, category);
+  await store.saveStoreProfile(account.id, profile);
+  const fresh = (await store.getAccount(account.id)) ?? account;
+  const month = lastCompletedMonth(new Date());
+  // 업종이 바뀌면 공식이 달라지니 리포트를 새로 만들고, 아니면 계획만 다시
+  if (fresh.category !== account.category) await generateMonthlyReport(fresh, month);
+  else await replan(fresh, month);
+  revalidatePath("/", "layout");
+  redirect(`/monthly/${month}?saved=profile`);
+}
+
+/** 매달 1일 입력(신메뉴·행사·쉬는 날) 저장 → 계획 다시 만들기 (그대로인 게시물의 초안은 남김) */
+export async function saveMonthlyInputAction(form: FormData) {
+  const account = await getCurrentAccount();
+  const month = String(form.get("month"));
+  if (!account || !isValidMonth(month)) return;
+  await getStore().saveMonthlyInput(account.id, {
+    month: shiftMonth(month, 1),
+    newMenus: splitList(String(form.get("newMenus") ?? ""), 3),
+    events: splitList(String(form.get("events") ?? ""), 2),
+    closedDays: parseClosedDays(String(form.get("closedDays") ?? "")),
+    updatedAt: new Date().toISOString(),
+  });
+  await replan(account, month);
   revalidatePath(`/monthly/${month}`);
 }

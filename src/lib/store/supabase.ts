@@ -2,6 +2,9 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { MonthlyReport, MonthlyReportSummary } from "../monthly/types";
 import type { Account, Benchmark, BenchmarkStrategy, Category, Competitor, DailySnapshot, MyPost, Post, Profile, ReportSummary, WeeklyReport } from "../types";
 import type { LoginInput, Store } from "./types";
+import type { MonthlyInput, StoreProfile } from "../profile/types";
+import type { HashtagPost, HashtagSource } from "../hashtags";
+import type { FormulaSet } from "../formulas";
 import { requireEnv } from "../config";
 import { decrypt, encrypt } from "../crypto";
 
@@ -289,5 +292,77 @@ export class SupabaseStore implements Store {
         data: report.data,
       }),
     );
+  }
+
+  async getStoreProfile(accountId: string): Promise<StoreProfile | null> {
+    const data = check(await this.sb.from("store_profiles").select("data").eq("account_id", accountId).maybeSingle());
+    return data ? (data.data as StoreProfile) : null;
+  }
+  async saveStoreProfile(accountId: string, profile: StoreProfile) {
+    check(await this.sb.from("store_profiles").upsert({ account_id: accountId, updated_at: profile.updatedAt, data: profile }));
+  }
+  async getMonthlyInput(accountId: string, month: string): Promise<MonthlyInput | null> {
+    const data = check(await this.sb.from("monthly_inputs").select("data").eq("account_id", accountId).eq("month", month).maybeSingle());
+    return data ? (data.data as MonthlyInput) : null;
+  }
+  async saveMonthlyInput(accountId: string, input: MonthlyInput) {
+    check(await this.sb.from("monthly_inputs").upsert({ account_id: accountId, month: input.month, updated_at: input.updatedAt, data: input }));
+  }
+
+  async listHashtagSources(category?: Category): Promise<HashtagSource[]> {
+    let q = this.sb.from("hashtag_sources").select("*").eq("active", true).order("created_at");
+    if (category) q = q.eq("category", category);
+    const data = check(await q);
+    return (data ?? []).map((r: Row) => ({ id: r.id, category: r.category, tag: r.tag, active: r.active }));
+  }
+  async saveHashtagPosts(posts: HashtagPost[]) {
+    if (!posts.length) return;
+    check(
+      await this.sb.from("hashtag_posts").upsert(
+        posts.map((p) => ({
+          source_id: p.sourceId,
+          media_id: p.id,
+          caption: p.caption,
+          content_type: p.contentType,
+          like_count: p.likeCount,
+          comments_count: p.commentsCount,
+          permalink: p.permalink,
+          posted_at: p.timestamp,
+          fetched_at: new Date().toISOString(),
+        })),
+      ),
+    );
+  }
+  async getHashtagPosts(category: Category, sinceIso: string): Promise<HashtagPost[]> {
+    const data = check(
+      await this.sb.from("hashtag_posts").select("*, hashtag_sources!inner(category, tag)").eq("hashtag_sources.category", category).gte("posted_at", sinceIso),
+    );
+    return (data ?? []).map((r: Row) => ({
+      id: r.media_id,
+      sourceId: r.source_id,
+      category: r.hashtag_sources.category,
+      tag: r.hashtag_sources.tag,
+      caption: r.caption ?? "",
+      contentType: r.content_type,
+      likeCount: r.like_count,
+      commentsCount: r.comments_count ?? 0,
+      permalink: r.permalink,
+      timestamp: new Date(r.posted_at).toISOString(),
+    }));
+  }
+  async getHashtagUsage(igUserId: string, sinceIso: string): Promise<string[]> {
+    const data = check(await this.sb.from("hashtag_usage").select("tag").eq("ig_user_id", igUserId).gte("first_used_at", sinceIso));
+    return [...new Set((data ?? []).map((r: Row) => r.tag as string))];
+  }
+  async recordHashtagUsage(igUserId: string, tag: string) {
+    check(await this.sb.from("hashtag_usage").insert({ ig_user_id: igUserId, tag }));
+  }
+
+  async getFormulaSet(category: Category, weekStart: string): Promise<FormulaSet | null> {
+    const data = check(await this.sb.from("content_formulas").select("data").eq("category", category).eq("week_start", weekStart).maybeSingle());
+    return data ? (data.data as FormulaSet) : null;
+  }
+  async saveFormulaSet(set: FormulaSet) {
+    check(await this.sb.from("content_formulas").upsert({ category: set.category, week_start: set.weekStart, generated_at: set.generatedAt, data: set }));
   }
 }
