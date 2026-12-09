@@ -99,7 +99,7 @@ const profile = (over: Partial<StoreProfile> = {}): StoreProfile => ({
   storeName: "달무리",
   area: "망원동",
   menus: [{ name: "소금빵", price: "3,800원" }, { name: "아인슈페너", price: "" }],
-  tone: "friendly",
+  tone: "warm",
   emoji: "many",
   canShoot: { kitchen: true, customers: true, ownerFace: false, video: true },
   shootsPerMonth: 4,

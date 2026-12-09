@@ -118,7 +118,7 @@ export async function ensureLatestMonthlyReport(account: Account, now = new Date
  * 사장님이 가게 정보·이번 달 정보를 바꾼 뒤 계획만 다시 만들기.
  * 날짜·형식·주제·공식이 그대로인 게시물은 만들어 둔 초안을 남깁니다.
  */
-export async function replan(account: Account, month: string, now = new Date()): Promise<void> {
+export async function replan(account: Account, month: string, now = new Date(), { keepDrafts = true } = {}): Promise<void> {
   const store = getStore();
   const report = await store.getMonthlyReport(account.id, month);
   if (!report) {
@@ -135,7 +135,7 @@ export async function replan(account: Account, month: string, now = new Date()):
   const drafts: Record<string, ContentDraft> = {};
   for (const p of plan) {
     const oldId = oldByKey.get(sameKey(p));
-    const d = oldId ? report.data.drafts[oldId] : undefined;
+    const d = oldId && keepDrafts ? report.data.drafts[oldId] : undefined;
     if (d) drafts[p.id] = { ...d, itemId: p.id };
   }
   await store.saveMonthlyReport(account.id, {

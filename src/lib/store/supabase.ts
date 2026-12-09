@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { MonthlyReport, MonthlyReportSummary } from "../monthly/types";
 import type { Account, Benchmark, BenchmarkStrategy, Category, Competitor, DailySnapshot, MyPost, Post, Profile, ReportSummary, WeeklyReport } from "../types";
 import type { LoginInput, Store } from "./types";
-import type { MonthlyInput, StoreProfile } from "../profile/types";
+import { normalizeProfile, type MonthlyInput, type StoreProfile } from "../profile/types";
 import type { HashtagPost, HashtagSource } from "../hashtags";
 import type { FormulaSet } from "../formulas";
 import { requireEnv } from "../config";
@@ -296,7 +296,7 @@ export class SupabaseStore implements Store {
 
   async getStoreProfile(accountId: string): Promise<StoreProfile | null> {
     const data = check(await this.sb.from("store_profiles").select("data").eq("account_id", accountId).maybeSingle());
-    return data ? (data.data as StoreProfile) : null;
+    return data ? normalizeProfile(data.data as StoreProfile) : null;
   }
   async saveStoreProfile(accountId: string, profile: StoreProfile) {
     check(await this.sb.from("store_profiles").upsert({ account_id: accountId, updated_at: profile.updatedAt, data: profile }));

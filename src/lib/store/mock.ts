@@ -112,7 +112,7 @@ const DEMO_PROFILE: StoreProfile = {
     { name: "아인슈페너", price: "6,000원" },
     { name: "딸기 라떼", price: "6,500원" },
   ],
-  tone: "friendly",
+  tone: "warm",
   emoji: "many",
   canShoot: { kitchen: true, customers: true, ownerFace: false, video: true },
   shootsPerMonth: 4,

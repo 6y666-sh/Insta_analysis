@@ -13,7 +13,7 @@ import { generateInspiration } from "@/lib/inspire/generate";
 import type { InspireResult } from "@/lib/inspire/types";
 import { createDrafts, generateMonthlyReport, lastCompletedMonth, replan } from "@/lib/monthly";
 import { isValidMonth, shiftMonth } from "@/lib/monthly/months";
-import { parseClosedDays, splitList, type StoreProfile } from "@/lib/profile/types";
+import { parseClosedDays, splitList, type StoreProfile, normalizeTone, styleChanged } from "@/lib/profile/types";
 import type { ContentDraft } from "@/lib/monthly/types";
 
 export interface AddState {
@@ -130,7 +130,8 @@ export async function saveStoreProfileAction(form: FormData) {
     storeName: text("storeName") || account.name || account.username,
     area: text("area", 20),
     menus,
-    tone: form.get("tone") === "polite" ? "polite" : "friendly",
+    tone: normalizeTone(form.get("tone")),
+    toneSample: String(form.get("toneSample") ?? "").trim().slice(0, 600) || undefined,
     emoji: form.get("emoji") === "few" ? "few" : "many",
     canShoot: {
       kitchen: form.get("kitchen") === "on",
@@ -145,12 +146,14 @@ export async function saveStoreProfileAction(form: FormData) {
   const category = String(form.get("category")) as Category;
   const store = getStore();
   if (CATEGORIES.includes(category) && category !== account.category) await store.updateCategory(account.id, category);
+  const before = await store.getStoreProfile(account.id);
   await store.saveStoreProfile(account.id, profile);
   const fresh = (await store.getAccount(account.id)) ?? account;
   const month = lastCompletedMonth(new Date());
   // 업종이 바뀌면 공식이 달라지니 리포트를 새로 만들고, 아니면 계획만 다시
   if (fresh.category !== account.category) await generateMonthlyReport(fresh, month);
-  else await replan(fresh, month);
+  // 말투·이모지·금지어가 바뀌면 예전 글투로 쓴 초안은 지우고 새로 만들게 해요
+  else await replan(fresh, month, new Date(), { keepDrafts: !styleChanged(before, profile) });
   revalidatePath("/", "layout");
   redirect(`/monthly/${month}?saved=profile`);
 }

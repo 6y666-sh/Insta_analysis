@@ -3,7 +3,7 @@ import { getStore } from "@/lib/store";
 import { loadAccountData } from "@/lib/data";
 import { extractHashtags } from "@/lib/analytics";
 import { CATEGORY_LABEL, type Category } from "@/lib/types";
-import { TONE_SAMPLES, type StoreProfile } from "@/lib/profile/types";
+import { TONES, TONE_IDS, type StoreProfile } from "@/lib/profile/types";
 import { saveStoreProfileAction } from "@/app/actions";
 
 export const dynamic = "force-dynamic";
@@ -53,7 +53,7 @@ export default async function OnboardingPage() {
     storeName: account.name ?? account.username,
     area: "",
     menus: suggested.map((name) => ({ name, price: "" })),
-    tone: "friendly",
+    tone: "warm",
     emoji: "many",
     canShoot: { kitchen: true, customers: false, ownerFace: false, video: true },
     shootsPerMonth: 4,
@@ -106,17 +106,20 @@ export default async function OnboardingPage() {
         </div>
       </Step>
 
-      <Step n={4} title="말투" desc="더 우리 가게 같은 쪽을 골라 주세요.">
-        <div className="grid gap-2">
-          <Choice name="tone" value="friendly" checked={p.tone === "friendly"}>
-            <span className="font-semibold">친근하게</span>
-            <span className="mt-0.5 block text-neutral-600">“{TONE_SAMPLES.friendly}”</span>
-          </Choice>
-          <Choice name="tone" value="polite" checked={p.tone === "polite"}>
-            <span className="font-semibold">차분하게</span>
-            <span className="mt-0.5 block text-neutral-600">“{TONE_SAMPLES.polite}”</span>
-          </Choice>
+      <Step n={4} title="말투" desc="우리 가게와 가장 비슷한 말투를 골라 주세요. 캡션·릴스 자막이 이 말투로 써져요.">
+        <div className="grid gap-2 sm:grid-cols-2">
+          {TONE_IDS.map((t) => (
+            <Choice key={t} name="tone" value={t} checked={p.tone === t}>
+              <span className="font-semibold">{TONES[t].label}</span>
+              <span className="mt-0.5 block text-neutral-600">“{TONES[t].samples[account.category]}”</span>
+            </Choice>
+          ))}
         </div>
+        <details className="mt-2 rounded-xl border border-neutral-200 p-3" open={!!p.toneSample}>
+          <summary className="cursor-pointer text-sm font-semibold text-neutral-900">맞는 말투가 없나요? 내 평소 글 붙여넣기 (선택)</summary>
+          <p className="mt-1 text-xs text-neutral-500">예전에 올린 게시물 글 1~2개를 넣어 주시면 AI가 문장 길이·끝맺음·이모지 쓰는 습관을 따라 써요. 위에서 고른 말투보다 이 글을 먼저 따라요.</p>
+          <textarea name="toneSample" defaultValue={p.toneSample ?? ""} rows={4} maxLength={600} placeholder="예: 오늘도 문 열었어요 ☕ 비 오는 날엔 따뜻한 라떼 어떠세요?" className={`${input} mt-2`} />
+        </details>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <Choice name="emoji" value="many" checked={p.emoji === "many"}>
             이모지 적당히 ✨
