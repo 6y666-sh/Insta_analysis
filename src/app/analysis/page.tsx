@@ -45,6 +45,7 @@ export default async function AnalysisPage() {
   ];
   const colorByOwner = Object.fromEntries(accounts.map((a) => [a.username, a.color]));
   const labelByOwner = Object.fromEntries(accounts.map((a) => [a.username, a.label]));
+  const competitorIdByOwner = Object.fromEntries(data.competitors.map((c) => [c.competitor.username, c.competitor.id]));
 
   // 1. 팔로워 추이 — 규모가 다른 가게를 한 축에 놓기 위해 기간 첫날 대비 증감률(%)로 맞춤
   const followerSeries: LineSeries[] = accounts
@@ -102,7 +103,7 @@ export default async function AnalysisPage() {
         />
       </Card>
 
-      <Card title="인기 게시물 TOP 10" subtitle="팔로워 대비 참여율(좋아요+댓글) 순">
+      <Card title="인기 게시물 TOP 10" subtitle="팔로워 대비 참여율(좋아요+댓글) 순 · 눌러서 우리 가게 버전을 만들어 보세요">
         {top.length === 0 ? (
           <Empty>최근 30일 게시물이 없어요.</Empty>
         ) : (
@@ -122,10 +123,16 @@ export default async function AnalysisPage() {
                     <span className="font-semibold text-neutral-900">참여율 {pct(p.engagementRate)}</span>
                     <span>좋아요 {num(p.likeCount)}</span>
                     <span>댓글 {num(p.commentsCount)}</span>
-                    <a href={p.permalink} target="_blank" rel="noreferrer" className="ml-auto text-blue-700">
+                    <a href={p.permalink} target="_blank" rel="noreferrer" className="ml-auto text-neutral-500">
                       보기
                     </a>
                   </div>
+                  <Link
+                    href={`/inspire/${encodeURIComponent(competitorIdByOwner[p.ownerUsername])}/${encodeURIComponent(p.id)}`}
+                    className="mt-1.5 inline-block rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700"
+                  >
+                    ✨ 이걸 참고해 우리 가게 버전 만들기
+                  </Link>
                 </div>
               </li>
             ))}

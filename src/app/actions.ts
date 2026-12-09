@@ -7,6 +7,9 @@ import { addCompetitor, UserFacingError } from "@/lib/collect";
 import { getStore } from "@/lib/store";
 import { isMockMode } from "@/lib/config";
 import type { Category } from "@/lib/types";
+import { loadInspireContext } from "@/lib/inspire";
+import { generateInspiration } from "@/lib/inspire/generate";
+import type { InspireResult } from "@/lib/inspire/types";
 
 export interface AddState {
   error: string | null;
@@ -48,4 +51,20 @@ export async function disconnectAction() {
   if (account) await getStore().deleteAccount(account.id);
   if (!isMockMode()) await clearSession();
   redirect("/");
+}
+
+export type InspireState = { result: InspireResult | null; error: string | null };
+
+/** 비슷한 콘텐츠 만들기: 버튼을 눌렀을 때만 AI를 호출해 비용을 아낍니다 */
+export async function inspireAction(competitorId: string, mediaId: string): Promise<InspireState> {
+  const account = await getCurrentAccount();
+  if (!account) return { result: null, error: "다시 로그인해 주세요." };
+  const ctx = await loadInspireContext(account, competitorId, mediaId);
+  if (!ctx) return { result: null, error: "게시물을 찾지 못했어요. 경쟁 가게가 삭제됐거나 90일이 지난 게시물일 수 있어요." };
+  try {
+    return { result: await generateInspiration(ctx.input), error: null };
+  } catch (e) {
+    console.error(e);
+    return { result: null, error: "분석 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요." };
+  }
 }
