@@ -1,0 +1,41 @@
+import type { Account, Category, Competitor, DailySnapshot, MyPost, Post, Profile, ReportSummary, WeeklyReport } from "../types";
+
+export interface LoginInput {
+  igUserId: string;
+  username: string;
+  name: string | null;
+  profilePictureUrl: string | null;
+  fbPageId: string;
+  /** 앱 범위 Facebook 사용자 ID — 데이터 삭제 콜백에서 계정을 찾을 때 사용 */
+  fbUserId: string;
+  accessToken: string;
+  tokenExpiresAt: string | null;
+}
+
+/** 저장소 추상화 — 목업(메모리)과 Supabase 구현이 같은 인터페이스를 씁니다 */
+export interface Store {
+  getAccount(accountId: string): Promise<Account | null>;
+  upsertAccountFromLogin(input: LoginInput): Promise<Account>;
+  updateCategory(accountId: string, category: Category): Promise<void>;
+  deleteAccount(accountId: string): Promise<void>;
+  deleteAccountByFbUserId(fbUserId: string): Promise<void>;
+  getAccessToken(accountId: string): Promise<string | null>;
+  listAccountIds(): Promise<string[]>;
+
+  listCompetitors(accountId: string): Promise<Competitor[]>;
+  addCompetitor(accountId: string, profile: Profile, colorSlot: number): Promise<Competitor>;
+  removeCompetitor(accountId: string, competitorId: string): Promise<void>;
+  setCompetitorStatus(competitorId: string, status: Competitor["status"], message: string | null): Promise<void>;
+
+  saveCompetitorData(competitorId: string, date: string, profile: Profile, posts: Post[]): Promise<void>;
+  getCompetitorSnapshots(competitorId: string, sinceDay: string): Promise<DailySnapshot[]>;
+  getCompetitorPosts(competitorId: string, sinceIso: string): Promise<Post[]>;
+
+  saveMyData(accountId: string, date: string, profile: Profile, posts: MyPost[]): Promise<void>;
+  getMySnapshots(accountId: string, sinceDay: string): Promise<DailySnapshot[]>;
+  getMyPosts(accountId: string, sinceIso: string): Promise<MyPost[]>;
+
+  listReports(accountId: string): Promise<ReportSummary[]>;
+  getReport(accountId: string, weekStart: string): Promise<WeeklyReport | null>;
+  saveReport(accountId: string, report: WeeklyReport): Promise<void>;
+}

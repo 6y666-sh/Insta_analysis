@@ -1,0 +1,73 @@
+import { requireAccount } from "@/lib/guard";
+import { getStore } from "@/lib/store";
+import { MAX_COMPETITORS, isMockMode } from "@/lib/config";
+import { colorFor } from "@/lib/colors";
+import { formatKstDateTime } from "@/lib/dates";
+import { CATEGORY_LABEL, type Category } from "@/lib/types";
+import { Card, Dot, PageTitle } from "@/components/ui";
+import { AddCompetitorForm } from "@/components/AddCompetitorForm";
+import { disconnectAction, removeCompetitorAction, updateCategoryAction } from "../actions";
+
+export const dynamic = "force-dynamic";
+
+export default async function SettingsPage() {
+  const account = await requireAccount();
+  const competitors = await getStore().listCompetitors(account.id);
+
+  return (
+    <div className="space-y-4">
+      <PageTitle title="설정" desc="경쟁 가게 관리와 계정 연결" />
+
+      <Card title={`경쟁 가게 (${competitors.length}/${MAX_COMPETITORS})`} subtitle="매일 새벽 3시에 공개 지표를 모아요. 등록한 날부터 그래프가 쌓여요.">
+        <ul className="mb-4 divide-y divide-neutral-100">
+          {competitors.map((c) => (
+            <li key={c.id} className="flex items-center gap-2 py-2.5">
+              <Dot color={colorFor(c.colorSlot)} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium text-neutral-900">{c.name ?? c.username}</div>
+                <div className="text-xs text-neutral-500">
+                  @{c.username} · {formatKstDateTime(c.createdAt)} 등록
+                </div>
+                {c.status === "unavailable" && <div className="mt-0.5 text-xs text-red-600">{c.statusMessage}</div>}
+              </div>
+              <form action={removeCompetitorAction}>
+                <input type="hidden" name="id" value={c.id} />
+                <button className="rounded-lg border border-neutral-300 px-2.5 py-1 text-xs text-neutral-700">삭제</button>
+              </form>
+            </li>
+          ))}
+        </ul>
+        <AddCompetitorForm disabled={competitors.length >= MAX_COMPETITORS} />
+        {isMockMode() && (
+          <p className="mt-2 text-xs text-amber-700">체험 모드: 아무 아이디나 넣으면 예시 데이터가 만들어져요. personal_로 시작하는 아이디는 개인 계정으로 처리돼요.</p>
+        )}
+      </Card>
+
+      <Card title="업종" subtitle="AI 제안을 업종에 맞게 만들 때 써요">
+        <form action={updateCategoryAction} className="flex gap-2">
+          <select name="category" defaultValue={account.category} className="flex-1 rounded-xl border border-neutral-300 px-3 py-2.5 text-sm">
+            {(Object.keys(CATEGORY_LABEL) as Category[]).map((c) => (
+              <option key={c} value={c}>
+                {CATEGORY_LABEL[c]}
+              </option>
+            ))}
+          </select>
+          <button className="rounded-xl bg-neutral-900 px-4 text-sm font-semibold text-white">저장</button>
+        </form>
+      </Card>
+
+      <Card title="인스타 연결">
+        <p className="text-sm text-neutral-700">@{account.username} 계정이 연결돼 있어요.</p>
+        {account.tokenExpiresAt && <p className="mt-1 text-xs text-neutral-500">연결 만료: {formatKstDateTime(account.tokenExpiresAt)}</p>}
+        <div className="mt-3 flex gap-2">
+          <a href="/api/auth/facebook" className="flex-1 rounded-xl border border-neutral-300 py-2.5 text-center text-sm text-neutral-800">
+            다시 연결
+          </a>
+          <form action={disconnectAction} className="flex-1">
+            <button className="w-full rounded-xl border border-red-200 py-2.5 text-sm text-red-600">연결 해제 및 데이터 삭제</button>
+          </form>
+        </div>
+      </Card>
+    </div>
+  );
+}

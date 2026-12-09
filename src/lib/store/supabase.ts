@@ -1,0 +1,219 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Account, Category, Competitor, DailySnapshot, MyPost, Post, Profile, ReportSummary, WeeklyReport } from "../types";
+import type { LoginInput, Store } from "./types";
+import { requireEnv } from "../config";
+import { decrypt, encrypt } from "../crypto";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Row = Record<string, any>;
+
+function check<T>(res: { data: T; error: { message: string } | null }): T {
+  if (res.error) throw new Error(`Supabase 오류: ${res.error.message}`);
+  return res.data;
+}
+
+const toAccount = (r: Row): Account => ({
+  id: r.id,
+  igUserId: r.ig_user_id,
+  username: r.username,
+  name: r.name,
+  profilePictureUrl: r.profile_picture_url,
+  category: r.category,
+  tokenExpiresAt: r.token_expires_at,
+});
+
+const toCompetitor = (r: Row): Competitor => ({
+  id: r.id,
+  username: r.username,
+  name: r.name,
+  profilePictureUrl: r.profile_picture_url,
+  colorSlot: r.color_slot,
+  status: r.status,
+  statusMessage: r.status_message,
+  createdAt: r.created_at,
+});
+
+const toSnapshot = (r: Row): DailySnapshot => ({ date: r.date, followersCount: r.followers_count, mediaCount: r.media_count });
+
+const toPost = (r: Row, owner: string): Post => ({
+  id: r.media_id,
+  ownerUsername: owner,
+  caption: r.caption ?? "",
+  timestamp: new Date(r.posted_at).toISOString(),
+  contentType: r.content_type,
+  likeCount: r.like_count ?? 0,
+  commentsCount: r.comments_count ?? 0,
+  viewCount: r.view_count,
+  permalink: r.permalink,
+});
+
+const postRow = (p: Post) => ({
+  media_id: p.id,
+  caption: p.caption,
+  content_type: p.contentType,
+  like_count: p.likeCount,
+  comments_count: p.commentsCount,
+  view_count: p.viewCount,
+  permalink: p.permalink,
+  posted_at: p.timestamp,
+  updated_at: new Date().toISOString(),
+});
+
+/**
+ * Supabase 구현. 서버에서만 service_role 키로 접근하며,
+ * 모든 테이블은 RLS가 켜져 있고 공개 정책이 없어 브라우저에서는 읽을 수 없습니다.
+ */
+export class SupabaseStore implements Store {
+  private sb: SupabaseClient;
+  constructor() {
+    this.sb = createClient(requireEnv("SUPABASE_URL"), requireEnv("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+  }
+
+  async getAccount(accountId: string) {
+    const data = check(await this.sb.from("accounts").select("*").eq("id", accountId).maybeSingle());
+    return data ? toAccount(data) : null;
+  }
+  async upsertAccountFromLogin(input: LoginInput) {
+    const data = check(
+      await this.sb
+        .from("accounts")
+        .upsert(
+          {
+            ig_user_id: input.igUserId,
+            username: input.username,
+            name: input.name,
+            profile_picture_url: input.profilePictureUrl,
+            fb_page_id: input.fbPageId,
+            fb_user_id: input.fbUserId,
+            access_token_enc: encrypt(input.accessToken),
+            token_expires_at: input.tokenExpiresAt,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "ig_user_id" },
+        )
+        .select("*")
+        .single(),
+    );
+    return toAccount(data);
+  }
+  async updateCategory(accountId: string, category: Category) {
+    check(await this.sb.from("accounts").update({ category }).eq("id", accountId));
+  }
+  async deleteAccount(accountId: string) {
+    check(await this.sb.from("accounts").delete().eq("id", accountId));
+  }
+  async deleteAccountByFbUserId(fbUserId: string) {
+    check(await this.sb.from("accounts").delete().eq("fb_user_id", fbUserId));
+  }
+  async getAccessToken(accountId: string) {
+    const data = check(await this.sb.from("accounts").select("access_token_enc").eq("id", accountId).maybeSingle());
+    return data?.access_token_enc ? decrypt(data.access_token_enc) : null;
+  }
+  async listAccountIds() {
+    const data = check(await this.sb.from("accounts").select("id"));
+    return (data ?? []).map((r: Row) => r.id as string);
+  }
+
+  async listCompetitors(accountId: string) {
+    const data = check(await this.sb.from("competitors").select("*").eq("account_id", accountId).order("created_at"));
+    return (data ?? []).map(toCompetitor);
+  }
+  async addCompetitor(accountId: string, profile: Profile, colorSlot: number) {
+    const data = check(
+      await this.sb
+        .from("competitors")
+        .insert({
+          account_id: accountId,
+          ig_user_id: profile.igUserId,
+          username: profile.username,
+          name: profile.name,
+          profile_picture_url: profile.profilePictureUrl,
+          color_slot: colorSlot,
+        })
+        .select("*")
+        .single(),
+    );
+    return toCompetitor(data);
+  }
+  async removeCompetitor(accountId: string, competitorId: string) {
+    check(await this.sb.from("competitors").delete().eq("id", competitorId).eq("account_id", accountId));
+  }
+  async setCompetitorStatus(competitorId: string, status: Competitor["status"], message: string | null) {
+    check(await this.sb.from("competitors").update({ status, status_message: message }).eq("id", competitorId));
+  }
+
+  async saveCompetitorData(competitorId: string, date: string, profile: Profile, posts: Post[]) {
+    check(
+      await this.sb.from("competitors").update({ name: profile.name, profile_picture_url: profile.profilePictureUrl }).eq("id", competitorId),
+    );
+    check(
+      await this.sb
+        .from("competitor_daily")
+        .upsert({ competitor_id: competitorId, date, followers_count: profile.followersCount, media_count: profile.mediaCount }),
+    );
+    if (posts.length) {
+      check(await this.sb.from("competitor_posts").upsert(posts.map((p) => ({ competitor_id: competitorId, ...postRow(p) }))));
+    }
+  }
+  async getCompetitorSnapshots(competitorId: string, sinceDay: string) {
+    const data = check(await this.sb.from("competitor_daily").select("*").eq("competitor_id", competitorId).gte("date", sinceDay).order("date"));
+    return (data ?? []).map(toSnapshot);
+  }
+  async getCompetitorPosts(competitorId: string, sinceIso: string) {
+    const c = check(await this.sb.from("competitors").select("username").eq("id", competitorId).single());
+    const data = check(
+      await this.sb.from("competitor_posts").select("*").eq("competitor_id", competitorId).gte("posted_at", sinceIso).order("posted_at", { ascending: false }),
+    );
+    return (data ?? []).map((r: Row) => toPost(r, c?.username ?? ""));
+  }
+
+  async saveMyData(accountId: string, date: string, profile: Profile, posts: MyPost[]) {
+    check(
+      await this.sb
+        .from("accounts")
+        .update({ username: profile.username, name: profile.name, profile_picture_url: profile.profilePictureUrl })
+        .eq("id", accountId),
+    );
+    check(await this.sb.from("my_daily").upsert({ account_id: accountId, date, followers_count: profile.followersCount, media_count: profile.mediaCount }));
+    if (posts.length) {
+      check(
+        await this.sb.from("my_posts").upsert(
+          posts.map((p) => ({ account_id: accountId, ...postRow(p), reach: p.reach, views: p.views, saved: p.saved, shares: p.shares })),
+        ),
+      );
+    }
+  }
+  async getMySnapshots(accountId: string, sinceDay: string) {
+    const data = check(await this.sb.from("my_daily").select("*").eq("account_id", accountId).gte("date", sinceDay).order("date"));
+    return (data ?? []).map(toSnapshot);
+  }
+  async getMyPosts(accountId: string, sinceIso: string): Promise<MyPost[]> {
+    const acc = await this.getAccount(accountId);
+    const data = check(
+      await this.sb.from("my_posts").select("*").eq("account_id", accountId).gte("posted_at", sinceIso).order("posted_at", { ascending: false }),
+    );
+    return (data ?? []).map((r: Row) => ({ ...toPost(r, acc?.username ?? ""), reach: r.reach, views: r.views, saved: r.saved, shares: r.shares }));
+  }
+
+  async listReports(accountId: string): Promise<ReportSummary[]> {
+    const data = check(
+      await this.sb.from("weekly_reports").select("week_start, generated_at, headline").eq("account_id", accountId).order("week_start", { ascending: false }),
+    );
+    return (data ?? []).map((r: Row) => ({ weekStart: r.week_start, generatedAt: r.generated_at, headline: r.headline }));
+  }
+  async getReport(accountId: string, weekStart: string): Promise<WeeklyReport | null> {
+    const data = check(await this.sb.from("weekly_reports").select("*").eq("account_id", accountId).eq("week_start", weekStart).maybeSingle());
+    return data ? { weekStart: data.week_start, generatedAt: data.generated_at, data: data.data } : null;
+  }
+  async saveReport(accountId: string, report: WeeklyReport) {
+    check(
+      await this.sb.from("weekly_reports").upsert({
+        account_id: accountId,
+        week_start: report.weekStart,
+        generated_at: report.generatedAt,
+        headline: report.data.headline,
+        data: report.data,
+      }),
+    );
+  }
+}

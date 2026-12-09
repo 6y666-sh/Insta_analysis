@@ -1,0 +1,32 @@
+import type { Metadata, Viewport } from "next";
+import Link from "next/link";
+import "./globals.css";
+import { BottomNav } from "@/components/BottomNav";
+import { isMockMode } from "@/lib/config";
+
+export const metadata: Metadata = {
+  title: "동네 인스타 비교",
+  description: "동네 경쟁 가게 인스타그램을 매주 비교하고, 다음 주에 올릴 게시물을 AI가 제안합니다.",
+};
+
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#ffffff" };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="ko">
+      <body>
+        {isMockMode() && (
+          <div className="bg-amber-100 px-4 py-1.5 text-center text-xs text-amber-900">
+            예시 데이터로 보는 체험 모드예요. 실제 인스타 데이터가 아닙니다.
+          </div>
+        )}
+        <main className="mx-auto max-w-md px-4 pb-28 pt-5">{children}</main>
+        <footer className="mx-auto max-w-md px-4 pb-24 text-center text-[11px] text-neutral-400">
+          공식 Instagram API로 공개 지표만 사용합니다 · <Link href="/privacy">개인정보처리방침</Link> ·{" "}
+          <Link href="/data-deletion">데이터 삭제</Link>
+        </footer>
+        <BottomNav />
+      </body>
+    </html>
+  );
+}
