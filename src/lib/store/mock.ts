@@ -1,4 +1,4 @@
-import type { Account, Category, Competitor, DailySnapshot, MyPost, Post, Profile, ReportSummary, WeeklyReport } from "../types";
+import type { Account, Benchmark, BenchmarkStrategy, Category, Competitor, DailySnapshot, MyPost, Post, Profile, ReportSummary, WeeklyReport } from "../types";
 import type { LoginInput, Store } from "./types";
 import { generateAccount, withMockInsights } from "../mock/generate";
 
@@ -16,6 +16,10 @@ interface MockDb {
   mySnapshots: Map<string, Map<string, DailySnapshot>>;
   myPosts: Map<string, Map<string, MyPost>>;
   reports: Map<string, Map<string, WeeklyReport>>;
+  benchmarks: Map<string, Benchmark>;
+  benchmarkSnapshots: Map<string, Map<string, DailySnapshot>>;
+  benchmarkPosts: Map<string, Map<string, Post>>;
+  strategies: Map<string, BenchmarkStrategy>;
   seq: number;
 }
 
@@ -39,6 +43,10 @@ function seed(): MockDb {
     mySnapshots: new Map(),
     myPosts: new Map(),
     reports: new Map(),
+    benchmarks: new Map(),
+    benchmarkSnapshots: new Map(),
+    benchmarkPosts: new Map(),
+    strategies: new Map(),
     seq: 1,
   };
   const me = generateAccount("my_cafe_demo", { category: "cafe", days: 60, now, postsPerWeek: 1.5, baseFollowers: 1800, mix: [0.75, 0.1, 0.15], displayName: "우리동네 카페 (데모)" });
@@ -71,7 +79,43 @@ function seed(): MockDb {
     db.competitorSnapshots.set(id, toMap(data.snapshots, (s) => s.date));
     db.competitorPosts.set(id, toMap(data.posts, (p) => p.id));
   }
+  seedBenchmarks(db, now);
   return db;
+}
+
+/**
+ * 체험 모드용 예시 추천 계정. 실제 계정이 아니라는 것이 아이디·이름에 드러나게 합니다.
+ * 실제 서비스에서는 운영자가 benchmarks 테이블에 직접 골라 넣습니다.
+ */
+const BENCHMARK_CATEGORY_LABEL: Record<Category, string> = { cafe: "카페", nail: "네일", beauty: "뷰티" };
+
+function seedBenchmarks(db: MockDb, now: Date) {
+  const categories: Category[] = ["cafe", "nail", "beauty"];
+  const mixes: [number, number, number][] = [
+    [0.2, 0.6, 0.2],
+    [0.3, 0.45, 0.25],
+    [0.25, 0.35, 0.4],
+    [0.4, 0.4, 0.2],
+  ];
+  for (const category of categories) {
+    for (let i = 0; i < 4; i++) {
+      const username = `example_${category}_${i + 1}`;
+      const name = `예시 ${BENCHMARK_CATEGORY_LABEL[category]} 계정 ${i + 1} (가상)`;
+      const data = generateAccount(username, {
+        category,
+        days: 60,
+        now,
+        postsPerWeek: 4 + (i % 3),
+        baseFollowers: 9000 + i * 7000,
+        mix: mixes[i],
+        displayName: name,
+      });
+      const id = `b${db.seq++}`;
+      db.benchmarks.set(id, { id, category, username, name, note: "체험 모드용 가상 계정이에요", status: "active", statusMessage: null });
+      db.benchmarkSnapshots.set(id, toMap(data.snapshots, (s) => s.date));
+      db.benchmarkPosts.set(id, toMap(data.posts, (p) => p.id));
+    }
+  }
 }
 
 // 개발 서버 핫 리로드에도 데이터가 유지되도록 전역에 보관
@@ -176,6 +220,37 @@ export class MockStore implements Store {
   async getMyPosts(accountId: string, sinceIso: string) {
     return [...(db().myPosts.get(accountId)?.values() ?? [])].filter((p) => p.timestamp >= sinceIso).sort((a, b) => b.timestamp.localeCompare(a.timestamp));
   }
+  async listBenchmarks(category?: Category) {
+    return [...db().benchmarks.values()].filter((b) => !category || b.category === category);
+  }
+  async setBenchmarkStatus(benchmarkId: string, status: Benchmark["status"], message: string | null) {
+    const b = db().benchmarks.get(benchmarkId);
+    if (b) {
+      b.status = status;
+      b.statusMessage = message;
+    }
+  }
+  async saveBenchmarkData(benchmarkId: string, date: string, profile: Profile, posts: Post[]) {
+    const snaps = db().benchmarkSnapshots.get(benchmarkId) ?? new Map();
+    snaps.set(date, { date, followersCount: profile.followersCount, mediaCount: profile.mediaCount });
+    db().benchmarkSnapshots.set(benchmarkId, snaps);
+    const map = db().benchmarkPosts.get(benchmarkId) ?? new Map();
+    for (const p of posts) map.set(p.id, p);
+    db().benchmarkPosts.set(benchmarkId, map);
+  }
+  async getBenchmarkSnapshots(benchmarkId: string, sinceDay: string) {
+    return [...(db().benchmarkSnapshots.get(benchmarkId)?.values() ?? [])].filter((s) => s.date >= sinceDay).sort((a, b) => a.date.localeCompare(b.date));
+  }
+  async getBenchmarkPosts(benchmarkId: string, sinceIso: string) {
+    return [...(db().benchmarkPosts.get(benchmarkId)?.values() ?? [])].filter((p) => p.timestamp >= sinceIso).sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+  }
+  async getStrategy(accountId: string, weekStart: string, category: Category) {
+    return db().strategies.get(`${accountId}|${weekStart}|${category}`) ?? null;
+  }
+  async saveStrategy(accountId: string, strategy: BenchmarkStrategy) {
+    db().strategies.set(`${accountId}|${strategy.weekStart}|${strategy.category}`, strategy);
+  }
+
   async listReports(accountId: string): Promise<ReportSummary[]> {
     return [...(db().reports.get(accountId)?.values() ?? [])]
       .sort((a, b) => b.weekStart.localeCompare(a.weekStart))

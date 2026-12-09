@@ -86,6 +86,9 @@ export default async function AnalysisPage() {
   return (
     <div className="space-y-4">
       <PageTitle title="경쟁 비교" desc="최근 30일 · 경쟁 가게가 공개한 지표 기준" />
+      <Link href="/benchmarks" className="block rounded-xl bg-white px-4 py-3 text-sm text-neutral-800 ring-1 ring-neutral-200">
+        🏆 동네 밖, 업종별 잘된 계정과도 비교해 보기 →
+      </Link>
 
       <Card title="팔로워 추이" subtitle="30일 전 대비 증감률. 그래프를 누르면 실제 팔로워 수가 보여요.">
         <LineChart series={followerSeries} yFormat="percentChange" ariaLabel="가게별 팔로워 증감률 추이" />

@@ -97,3 +97,33 @@ export async function collectForAccount(accountId: string): Promise<{ ok: number
 export function daysAgo(n: number): string {
   return addDays(kstDate(new Date()), -n);
 }
+
+/**
+ * 업종별 추천 계정 수집 (하루 1번, 모든 사장님 공용).
+ * Business Discovery는 IG 비즈니스 계정 토큰이 있어야 해서,
+ * BENCHMARK_COLLECTOR_ACCOUNT_ID(운영자 계정)가 있으면 그 토큰을, 없으면 첫 연결 계정의 토큰을 씁니다.
+ */
+export async function collectBenchmarks(): Promise<{ ok: number; failed: number; skipped?: string }> {
+  const store = getStore();
+  const collectorId = process.env.BENCHMARK_COLLECTOR_ACCOUNT_ID ?? (await store.listAccountIds())[0];
+  if (!collectorId) return { ok: 0, failed: 0, skipped: "연결된 계정 없음" };
+  const collector = await store.getAccount(collectorId);
+  const token = collector ? await store.getAccessToken(collector.id) : null;
+  if (!collector || !token) return { ok: 0, failed: 0, skipped: "수집용 토큰 없음" };
+
+  const today = kstDate(new Date());
+  let ok = 0;
+  let failed = 0;
+  for (const b of await store.listBenchmarks()) {
+    try {
+      const { profile, posts } = await businessDiscovery(collector.igUserId, token, b.username);
+      await store.saveBenchmarkData(b.id, today, profile, posts);
+      if (b.status !== "active") await store.setBenchmarkStatus(b.id, "active", null);
+      ok++;
+    } catch (e) {
+      await store.setBenchmarkStatus(b.id, "unavailable", discoveryErrorMessage(e));
+      failed++;
+    }
+  }
+  return { ok, failed };
+}

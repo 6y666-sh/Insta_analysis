@@ -1,4 +1,4 @@
-import type { Account, Category, Competitor, DailySnapshot, MyPost, Post, Profile, ReportSummary, WeeklyReport } from "../types";
+import type { Account, Benchmark, BenchmarkStrategy, Category, Competitor, DailySnapshot, MyPost, Post, Profile, ReportSummary, WeeklyReport } from "../types";
 
 export interface LoginInput {
   igUserId: string;
@@ -34,6 +34,15 @@ export interface Store {
   saveMyData(accountId: string, date: string, profile: Profile, posts: MyPost[]): Promise<void>;
   getMySnapshots(accountId: string, sinceDay: string): Promise<DailySnapshot[]>;
   getMyPosts(accountId: string, sinceIso: string): Promise<MyPost[]>;
+
+  // 업종별 추천 계정 (모든 사장님이 함께 보는 공용 데이터)
+  listBenchmarks(category?: Category): Promise<Benchmark[]>;
+  setBenchmarkStatus(benchmarkId: string, status: Benchmark["status"], message: string | null): Promise<void>;
+  saveBenchmarkData(benchmarkId: string, date: string, profile: Profile, posts: Post[]): Promise<void>;
+  getBenchmarkSnapshots(benchmarkId: string, sinceDay: string): Promise<DailySnapshot[]>;
+  getBenchmarkPosts(benchmarkId: string, sinceIso: string): Promise<Post[]>;
+  getStrategy(accountId: string, weekStart: string, category: Category): Promise<BenchmarkStrategy | null>;
+  saveStrategy(accountId: string, strategy: BenchmarkStrategy): Promise<void>;
 
   listReports(accountId: string): Promise<ReportSummary[]>;
   getReport(accountId: string, weekStart: string): Promise<WeeklyReport | null>;
