@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { MonthlyReport, MonthlyReportSummary } from "../monthly/types";
 import type { Account, Benchmark, BenchmarkStrategy, Category, Competitor, DailySnapshot, MyPost, Post, Profile, ReportSummary, WeeklyReport } from "../types";
 import type { LoginInput, Store } from "./types";
 import { requireEnv } from "../config";
@@ -261,6 +262,28 @@ export class SupabaseStore implements Store {
       await this.sb.from("weekly_reports").upsert({
         account_id: accountId,
         week_start: report.weekStart,
+        generated_at: report.generatedAt,
+        headline: report.data.headline,
+        data: report.data,
+      }),
+    );
+  }
+
+  async listMonthlyReports(accountId: string): Promise<MonthlyReportSummary[]> {
+    const data = check(
+      await this.sb.from("monthly_reports").select("month, generated_at, headline").eq("account_id", accountId).order("month", { ascending: false }),
+    );
+    return (data ?? []).map((r: Row) => ({ month: r.month, generatedAt: r.generated_at, headline: r.headline }));
+  }
+  async getMonthlyReport(accountId: string, month: string): Promise<MonthlyReport | null> {
+    const data = check(await this.sb.from("monthly_reports").select("*").eq("account_id", accountId).eq("month", month).maybeSingle());
+    return data ? { month: data.month, generatedAt: data.generated_at, data: data.data } : null;
+  }
+  async saveMonthlyReport(accountId: string, report: MonthlyReport) {
+    check(
+      await this.sb.from("monthly_reports").upsert({
+        account_id: accountId,
+        month: report.month,
         generated_at: report.generatedAt,
         headline: report.data.headline,
         data: report.data,

@@ -1,3 +1,4 @@
+import type { MonthlyReport, MonthlyReportSummary } from "../monthly/types";
 import type { Account, Benchmark, BenchmarkStrategy, Category, Competitor, DailySnapshot, MyPost, Post, Profile, ReportSummary, WeeklyReport } from "../types";
 
 export interface LoginInput {
@@ -47,4 +48,9 @@ export interface Store {
   listReports(accountId: string): Promise<ReportSummary[]>;
   getReport(accountId: string, weekStart: string): Promise<WeeklyReport | null>;
   saveReport(accountId: string, report: WeeklyReport): Promise<void>;
+
+  // 월간 리포트 (분석 + 다음 달 제안 목록 + 만들어 둔 게시물 초안)
+  listMonthlyReports(accountId: string): Promise<MonthlyReportSummary[]>;
+  getMonthlyReport(accountId: string, month: string): Promise<MonthlyReport | null>;
+  saveMonthlyReport(accountId: string, report: MonthlyReport): Promise<void>;
 }

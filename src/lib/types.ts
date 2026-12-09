@@ -8,9 +8,9 @@ export const CATEGORY_LABEL: Record<Category, string> = {
 };
 
 export const CONTENT_TYPE_LABEL: Record<ContentType, string> = {
-  photo: "사진",
+  photo: "사진 1장",
   reels: "릴스",
-  carousel: "캐러셀",
+  carousel: "넘겨 보는 사진",
 };
 
 /** Business Discovery 또는 내 계정 조회로 얻는 프로필 */
