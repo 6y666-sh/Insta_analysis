@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Account, Category, Competitor, DailySnapshot, MyPost, Post, Profile, ReportSummary, WeeklyReport } from "../types";
+import type { Account, Benchmark, BenchmarkStrategy, Category, Competitor, DailySnapshot, MyPost, Post, Profile, ReportSummary, WeeklyReport } from "../types";
 import type { LoginInput, Store } from "./types";
 import { requireEnv } from "../config";
 import { decrypt, encrypt } from "../crypto";
@@ -193,6 +193,57 @@ export class SupabaseStore implements Store {
       await this.sb.from("my_posts").select("*").eq("account_id", accountId).gte("posted_at", sinceIso).order("posted_at", { ascending: false }),
     );
     return (data ?? []).map((r: Row) => ({ ...toPost(r, acc?.username ?? ""), reach: r.reach, views: r.views, saved: r.saved, shares: r.shares }));
+  }
+
+  async listBenchmarks(category?: Category): Promise<Benchmark[]> {
+    let q = this.sb.from("benchmarks").select("*").eq("active", true).order("created_at");
+    if (category) q = q.eq("category", category);
+    const data = check(await q);
+    return (data ?? []).map((r: Row) => ({
+      id: r.id,
+      category: r.category,
+      username: r.username,
+      name: r.name,
+      note: r.note,
+      status: r.status,
+      statusMessage: r.status_message,
+    }));
+  }
+  async setBenchmarkStatus(benchmarkId: string, status: Benchmark["status"], message: string | null) {
+    check(await this.sb.from("benchmarks").update({ status, status_message: message }).eq("id", benchmarkId));
+  }
+  async saveBenchmarkData(benchmarkId: string, date: string, profile: Profile, posts: Post[]) {
+    check(await this.sb.from("benchmarks").update({ name: profile.name }).eq("id", benchmarkId));
+    check(await this.sb.from("benchmark_daily").upsert({ benchmark_id: benchmarkId, date, followers_count: profile.followersCount, media_count: profile.mediaCount }));
+    if (posts.length) check(await this.sb.from("benchmark_posts").upsert(posts.map((p) => ({ benchmark_id: benchmarkId, ...postRow(p) }))));
+  }
+  async getBenchmarkSnapshots(benchmarkId: string, sinceDay: string) {
+    const data = check(await this.sb.from("benchmark_daily").select("*").eq("benchmark_id", benchmarkId).gte("date", sinceDay).order("date"));
+    return (data ?? []).map(toSnapshot);
+  }
+  async getBenchmarkPosts(benchmarkId: string, sinceIso: string) {
+    const b = check(await this.sb.from("benchmarks").select("username").eq("id", benchmarkId).single());
+    const data = check(
+      await this.sb.from("benchmark_posts").select("*").eq("benchmark_id", benchmarkId).gte("posted_at", sinceIso).order("posted_at", { ascending: false }),
+    );
+    return (data ?? []).map((r: Row) => toPost(r, b?.username ?? ""));
+  }
+  async getStrategy(accountId: string, weekStart: string, category: Category): Promise<BenchmarkStrategy | null> {
+    const data = check(
+      await this.sb.from("benchmark_strategies").select("data").eq("account_id", accountId).eq("week_start", weekStart).eq("category", category).maybeSingle(),
+    );
+    return data ? (data.data as BenchmarkStrategy) : null;
+  }
+  async saveStrategy(accountId: string, strategy: BenchmarkStrategy) {
+    check(
+      await this.sb.from("benchmark_strategies").upsert({
+        account_id: accountId,
+        week_start: strategy.weekStart,
+        category: strategy.category,
+        generated_at: strategy.generatedAt,
+        data: strategy,
+      }),
+    );
   }
 
   async listReports(accountId: string): Promise<ReportSummary[]> {

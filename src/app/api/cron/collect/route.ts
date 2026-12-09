@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { isMockMode } from "@/lib/config";
-import { collectForAccount } from "@/lib/collect";
+import { collectBenchmarks, collectForAccount } from "@/lib/collect";
 import { getStore } from "@/lib/store";
 import { isAuthorizedCron } from "../auth";
 
 export const maxDuration = 300;
 
-/** 매일 새벽 3시(KST): 계정별로 경쟁 가게 Business Discovery + 내 인사이트 수집 */
+/** 매일 새벽 3시(KST): 계정별 경쟁 가게·내 인사이트 수집 + 업종별 추천 계정 수집 */
 export async function GET(req: Request) {
   if (!isAuthorizedCron(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (isMockMode()) return NextResponse.json({ skipped: "mock mode" });
@@ -19,5 +19,9 @@ export async function GET(req: Request) {
       results[id] = { ok: 0, failed: -1 };
     }
   }
-  return NextResponse.json({ accounts: Object.keys(results).length, results });
+  const benchmarks = await collectBenchmarks().catch((e) => {
+    console.error("추천 계정 수집 실패", e);
+    return { ok: 0, failed: -1 };
+  });
+  return NextResponse.json({ accounts: Object.keys(results).length, results, benchmarks });
 }

@@ -17,7 +17,12 @@ export function BottomNav() {
     <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-neutral-200 bg-white/95 backdrop-blur">
       <ul className="mx-auto grid max-w-md grid-cols-5">
         {ITEMS.map((it) => {
-          const active = it.href === "/" ? path === "/" : path.startsWith(it.href);
+          const active =
+            it.href === "/"
+              ? path === "/"
+              : it.href === "/analysis"
+                ? ["/analysis", "/benchmarks", "/inspire"].some((p) => path.startsWith(p))
+                : path.startsWith(it.href);
           return (
             <li key={it.href}>
               <Link

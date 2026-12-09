@@ -115,3 +115,37 @@ export interface ReportSummary {
   generatedAt: string;
   headline: string;
 }
+
+/** 업종별 추천(벤치마크) 계정 — 운영자가 직접 골라 넣는 목록 */
+export interface Benchmark {
+  id: string;
+  category: Category;
+  username: string;
+  name: string | null;
+  /** 운영자가 적어 두는 추천 이유 */
+  note: string | null;
+  status: "active" | "unavailable";
+  statusMessage: string | null;
+}
+
+export interface StrategyItem {
+  title: string;
+  evidence: string;
+  action: string;
+}
+
+export interface WeeklyPlanItem {
+  day: string;
+  contentType: ContentType;
+  idea: string;
+}
+
+export interface BenchmarkStrategy {
+  weekStart: string;
+  category: Category;
+  generatedAt: string;
+  source: "ai" | "rule";
+  summary: string;
+  strategies: StrategyItem[];
+  weeklyPlan: WeeklyPlanItem[];
+}

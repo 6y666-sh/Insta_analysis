@@ -31,6 +31,7 @@ npm run dev                  # http://localhost:3000
 | `/my-posts` | 내 게시물 성과(도달·조회·저장·공유), 내 팔로워 추이 |
 | `/reports`, `/reports/[주 시작일]` | 주간 리포트 목록과 상세(가게별 요약, 최고 반응 경쟁 게시물, 내 최고 게시물, AI 제안 3개) |
 | `/inspire/[경쟁 가게]/[게시물]` | 비슷한 콘텐츠 만들기: 인기 게시물이 왜 잘 됐는지(평소 대비 몇 배, 유형, 첫 줄 방식, 시간대, 행동 유도) 분석하고 우리 가게용 촬영 순서·캡션 초안·해시태그를 만듭니다. TOP 10과 주간 리포트에서 들어갑니다 |
+| `/benchmarks?c=업종` | 업종별 잘된 계정: 운영자가 고른 계정들의 공통 패턴(빈도, 유형, 시간대, 첫 줄 방식, 해시태그, 행동 유도)과 내 가게 비교, 이번 주 전략·게시 계획 |
 | `/settings` | 경쟁 가게 등록·삭제(최대 3곳), 업종 선택, 재연결, 연결 해제 및 데이터 삭제 |
 | `/privacy`, `/data-deletion` | Meta 심사에 필요한 개인정보처리방침 초안, 데이터 삭제 안내 |
 
@@ -42,11 +43,26 @@ npm run dev                  # http://localhost:3000
 - 결과 캡션을 원문과 비교해(해시태그·이모지·공백 제외) **10글자 이상 그대로 겹치거나 3글자 묶음의 35% 이상이 겹치면** 다시 요청하고, 그래도 비슷하면 기본 캡션으로 바꿉니다 (`src/lib/inspire/similarity.ts`).
 - AI 호출은 사장님이 버튼을 눌렀을 때만 합니다. 키가 없거나 목업 모드면 규칙 기반 분석을 씁니다.
 
+## 업종별 잘된 계정 (추천 계정)
+
+공식 API로는 "업종별 인기 계정"을 검색할 수 없어서 **운영자가 직접 고른 목록**을 씁니다.
+
+1. `supabase/migrations/0002_benchmarks.sql`을 실행합니다.
+2. Supabase 테이블 편집기나 SQL로 `benchmarks`에 업종별 계정을 넣습니다. 비즈니스·크리에이터 계정만 수집됩니다.
+   ```sql
+   insert into benchmarks (category, username, note) values ('cafe', '인스타_아이디', '추천 이유');
+   ```
+   빼고 싶으면 `active = false`로 바꿉니다.
+3. 매일 수집 크론이 Business Discovery로 공개 지표를 모읍니다. 토큰은 `BENCHMARK_COLLECTOR_ACCOUNT_ID` 계정(비우면 첫 연결 계정) 것을 씁니다.
+4. 전략은 사장님이 버튼을 누를 때 만들어 주 1회 저장합니다(AI 비용 절약).
+
+체험 모드의 추천 계정은 `example_cafe_1` 같은 **가상 계정**이고, 화면에도 가상이라고 표시합니다.
+
 ## 실제 연동으로 돌리기
 
 ### 1. Supabase
 
-1. 프로젝트를 만들고 `supabase/migrations/0001_init.sql`을 SQL 편집기에서 실행합니다.
+1. 프로젝트를 만들고 `supabase/migrations/`의 SQL 파일을 번호 순서대로 SQL 편집기에서 실행합니다.
 2. `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`를 환경 변수에 넣습니다.
    모든 테이블은 RLS가 켜져 있고 정책이 없어서, 서버의 service_role 키로만 읽고 쓸 수 있습니다.
 

@@ -6,7 +6,8 @@ import { getCurrentAccount, clearSession } from "@/lib/session";
 import { addCompetitor, UserFacingError } from "@/lib/collect";
 import { getStore } from "@/lib/store";
 import { isMockMode } from "@/lib/config";
-import type { Category } from "@/lib/types";
+import type { BenchmarkStrategy, Category } from "@/lib/types";
+import { getOrCreateStrategy } from "@/lib/benchmarks";
 import { loadInspireContext } from "@/lib/inspire";
 import { generateInspiration } from "@/lib/inspire/generate";
 import type { InspireResult } from "@/lib/inspire/types";
@@ -66,5 +67,22 @@ export async function inspireAction(competitorId: string, mediaId: string): Prom
   } catch (e) {
     console.error(e);
     return { result: null, error: "분석 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요." };
+  }
+}
+
+export type StrategyState = { strategy: BenchmarkStrategy | null; error: string | null };
+
+/** 이번 주 전략 만들기 — 버튼을 눌렀을 때만, 주 1회 저장 */
+export async function createStrategyAction(category: Category): Promise<StrategyState> {
+  const account = await getCurrentAccount();
+  if (!account) return { strategy: null, error: "다시 로그인해 주세요." };
+  if (!["cafe", "nail", "beauty"].includes(category)) return { strategy: null, error: "업종을 다시 골라 주세요." };
+  try {
+    const strategy = await getOrCreateStrategy(account, category, { create: true });
+    if (!strategy) return { strategy: null, error: "이 업종은 아직 추천 계정 데이터가 없어요." };
+    return { strategy, error: null };
+  } catch (e) {
+    console.error(e);
+    return { strategy: null, error: "전략을 만드는 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요." };
   }
 }

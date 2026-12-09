@@ -80,6 +80,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
         />
       </div>
 
+      <Link href="/benchmarks" className="block rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
+        <div className="text-sm font-semibold text-neutral-900">🏆 업종별 잘된 계정 보기</div>
+        <p className="mt-1 text-xs text-neutral-600">같은 업종에서 잘된 계정들의 공통점과, 이번 주에 따라 할 전략을 알려 드려요.</p>
+      </Link>
+
       {data.competitors.length === 0 ? (
         <Card title="경쟁 가게를 등록해 주세요">
           <p className="text-sm text-neutral-600">비교하고 싶은 동네 가게 인스타 아이디를 3곳까지 넣을 수 있어요.</p>
