@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireAccount } from "@/lib/guard";
 import { getOrCreateStrategy, loadBenchmarkPatterns, loadMyStats, BENCHMARK_DAYS } from "@/lib/benchmarks";
 import { HOOK_NAME } from "@/lib/benchmarks/strategy";
+import { HIT_MULTIPLIER } from "@/lib/benchmarks/patterns";
 import { isMockMode } from "@/lib/config";
 import { num, pct } from "@/lib/format";
 import { CATEGORY_LABEL, CONTENT_TYPE_LABEL, type Category, type ContentType } from "@/lib/types";
@@ -152,6 +153,45 @@ export default async function BenchmarksPage({ searchParams }: { searchParams: P
                 </li>
               ))}
             </ol>
+          </Card>
+
+          <Card title="게시물이 잘 터진 계정" subtitle={`최근 ${BENCHMARK_DAYS}일 가장 잘 된 게시물의 반응(좋아요+댓글) 순`}>
+            {patterns.postHits.length === 0 ? (
+              <Empty>아직 비교할 게시물이 모이지 않았어요.</Empty>
+            ) : (
+              <ol className="space-y-3">
+                {patterns.postHits.map((r, i) => (
+                  <li key={r.benchmark.id} className="flex gap-3">
+                    <span className="w-4 shrink-0 text-right text-sm font-bold text-neutral-400">{i + 1}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="truncate text-sm font-semibold text-neutral-900">{r.benchmark.name ?? r.benchmark.username}</span>
+                        <span className="shrink-0 text-xs text-neutral-500">팔로워 {num(r.followers)}</span>
+                      </div>
+                      {r.bestPost && (
+                        <p className="mt-0.5 line-clamp-1 text-xs text-neutral-600">
+                          {CONTENT_TYPE_LABEL[r.bestPost.contentType]} · {r.bestPost.caption.split("\n")[0] || "(캡션 없음)"}
+                        </p>
+                      )}
+                      <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-neutral-700">
+                        <span className="font-semibold text-neutral-900">최고 반응 {num(r.bestPost?.reactions)}</span>
+                        {r.bestVsUsual !== null && <span>평소의 {r.bestVsUsual.toFixed(1)}배</span>}
+                        <span>터진 게시물 {r.hitPosts}개</span>
+                        {r.bestPost?.viewCount != null && <span>조회 {num(r.bestPost.viewCount)}</span>}
+                        {!isMockMode() && r.bestPost && (
+                          <a href={r.bestPost.permalink} target="_blank" rel="noreferrer" className="ml-auto text-blue-700">
+                            보기
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+            <p className="mt-2 text-[11px] text-neutral-500">
+              터진 게시물은 그 계정 평소 반응(중앙값)의 {HIT_MULTIPLIER}배 이상 받은 게시물이에요. 가게 규모보다 게시물 자체가 잘 된 계정을 찾을 때 보세요.
+            </p>
           </Card>
 
           <Card title={`추천 계정 ${patterns.accounts.length}곳`} subtitle="운영자가 고른 계정이에요">

@@ -52,9 +52,10 @@ npm run dev                  # http://localhost:3000
    ```sql
    insert into benchmarks (category, username, note) values ('cafe', '인스타_아이디', '추천 이유');
    ```
-   빼고 싶으면 `active = false`로 바꿉니다.
+   빼고 싶으면 `active = false`로 바꿉니다. 처음 쓸 목록(카페 16·네일 13·뷰티 16)은 `supabase/migrations/0003_benchmark_seed.sql`을 실행하면 들어갑니다.
 3. 매일 수집 크론이 Business Discovery로 공개 지표를 모읍니다. 토큰은 `BENCHMARK_COLLECTOR_ACCOUNT_ID` 계정(비우면 첫 연결 계정) 것을 씁니다.
-4. 전략은 사장님이 버튼을 누를 때 만들어 주 1회 저장합니다(AI 비용 절약).
+4. 화면의 "게시물이 잘 터진 계정"은 팔로워 수가 아니라 게시물 반응(좋아요+댓글)으로 줄을 세웁니다. 최근 30일 가장 잘 된 게시물의 반응 순이고, 그 계정 평소(중앙값)의 3배 이상 반응을 받은 게시물을 "터진 게시물"로 셉니다.
+5. 전략은 사장님이 버튼을 누를 때 만들어 주 1회 저장합니다(AI 비용 절약).
 
 체험 모드의 추천 계정은 `example_cafe_1` 같은 **가상 계정**이고, 화면에도 가상이라고 표시합니다.
 
