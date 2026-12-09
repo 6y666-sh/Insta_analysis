@@ -11,6 +11,9 @@ import { getOrCreateStrategy } from "@/lib/benchmarks";
 import { loadInspireContext } from "@/lib/inspire";
 import { generateInspiration } from "@/lib/inspire/generate";
 import type { InspireResult } from "@/lib/inspire/types";
+import { createDrafts, generateMonthlyReport } from "@/lib/monthly";
+import { isValidMonth } from "@/lib/monthly/months";
+import type { ContentDraft } from "@/lib/monthly/types";
 
 export interface AddState {
   error: string | null;
@@ -85,4 +88,30 @@ export async function createStrategyAction(category: Category): Promise<Strategy
     console.error(e);
     return { strategy: null, error: "전략을 만드는 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요." };
   }
+}
+
+export type DraftState = { drafts: Record<string, ContentDraft> | null; error: string | null };
+
+/** 제안 목록 → 게시물 초안. itemId를 주면 그 하나를 (다시) 만들고, 없으면 아직 안 만든 것 전부 */
+export async function createDraftsAction(month: string, itemId?: string): Promise<DraftState> {
+  const account = await getCurrentAccount();
+  if (!account) return { drafts: null, error: "다시 로그인해 주세요." };
+  if (!isValidMonth(month)) return { drafts: null, error: "리포트 달이 올바르지 않아요." };
+  try {
+    const drafts = await createDrafts(account, month, itemId ? [itemId] : undefined);
+    revalidatePath(`/monthly/${month}`);
+    return { drafts, error: null };
+  } catch (e) {
+    console.error(e);
+    return { drafts: null, error: "게시물을 만드는 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요." };
+  }
+}
+
+/** 월간 리포트를 최신 데이터로 다시 만들기 (만들어 둔 초안은 지워집니다) */
+export async function regenerateMonthlyReportAction(form: FormData) {
+  const account = await getCurrentAccount();
+  const month = String(form.get("month"));
+  if (!account || !isValidMonth(month)) return;
+  await generateMonthlyReport(account, month);
+  revalidatePath(`/monthly/${month}`);
 }

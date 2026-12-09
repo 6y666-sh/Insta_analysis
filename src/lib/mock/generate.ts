@@ -93,6 +93,9 @@ export function generateAccount(username: string, opts: MockOptions): MockAccoun
   const snapshots: DailySnapshot[] = [];
   const posts: Post[] = [];
   let followers = baseFollowers;
+  // 게시물이 팔로워를 끌어오는 효과는 다음 날 나타나게 (릴스가 가장 큼)
+  let pending = 0; // 어제 올린 게시물 효과
+  let gainToday = 0;
   let mediaCount = 60 + Math.floor(r() * 300);
 
   for (let i = 0; i < opts.days; i++) {
@@ -121,8 +124,11 @@ export function generateAccount(username: string, opts: MockOptions): MockAccoun
         permalink: `https://www.instagram.com/${username}/`,
       });
       mediaCount += 1;
+      gainToday += type === "reels" ? 12 + r() * 30 : type === "carousel" ? 3 + r() * 10 : r() * 4;
     }
-    followers = Math.round(followers * (1 + dailyGrowth + (r() - 0.5) * 0.002) + postsToday * r() * 6);
+    followers = Math.round(followers * (1 + dailyGrowth + (r() - 0.5) * 0.002) + pending);
+    pending = gainToday;
+    gainToday = 0;
     snapshots.push({ date: day, followersCount: followers, mediaCount });
   }
 

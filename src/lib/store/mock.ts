@@ -1,5 +1,6 @@
 import type { Account, Benchmark, BenchmarkStrategy, Category, Competitor, DailySnapshot, MyPost, Post, Profile, ReportSummary, WeeklyReport } from "../types";
 import type { LoginInput, Store } from "./types";
+import type { MonthlyReport, MonthlyReportSummary } from "../monthly/types";
 import { generateAccount, withMockInsights } from "../mock/generate";
 
 export const DEMO_ACCOUNT_ID = "demo";
@@ -20,6 +21,7 @@ interface MockDb {
   benchmarkSnapshots: Map<string, Map<string, DailySnapshot>>;
   benchmarkPosts: Map<string, Map<string, Post>>;
   strategies: Map<string, BenchmarkStrategy>;
+  monthlyReports: Map<string, Map<string, MonthlyReport>>;
   seq: number;
 }
 
@@ -47,6 +49,7 @@ function seed(): MockDb {
     benchmarkSnapshots: new Map(),
     benchmarkPosts: new Map(),
     strategies: new Map(),
+    monthlyReports: new Map(),
     seq: 1,
   };
   const me = generateAccount("my_cafe_demo", { category: "cafe", days: 60, now, postsPerWeek: 1.5, baseFollowers: 1800, mix: [0.75, 0.1, 0.15], displayName: "우리동네 카페 (데모)" });
@@ -263,5 +266,19 @@ export class MockStore implements Store {
     const map = db().reports.get(accountId) ?? new Map();
     map.set(report.weekStart, report);
     db().reports.set(accountId, map);
+  }
+
+  async listMonthlyReports(accountId: string): Promise<MonthlyReportSummary[]> {
+    return [...(db().monthlyReports.get(accountId)?.values() ?? [])]
+      .sort((a, b) => b.month.localeCompare(a.month))
+      .map((r) => ({ month: r.month, generatedAt: r.generatedAt, headline: r.data.headline }));
+  }
+  async getMonthlyReport(accountId: string, month: string) {
+    return db().monthlyReports.get(accountId)?.get(month) ?? null;
+  }
+  async saveMonthlyReport(accountId: string, report: MonthlyReport) {
+    const map = db().monthlyReports.get(accountId) ?? new Map();
+    map.set(report.month, report);
+    db().monthlyReports.set(accountId, map);
   }
 }

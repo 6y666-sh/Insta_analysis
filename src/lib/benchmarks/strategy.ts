@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { BenchmarkStrategy, Category, ContentType, StrategyItem, WeeklyPlanItem } from "../types";
 import { CATEGORY_LABEL, CONTENT_TYPE_LABEL } from "../types";
 import { isMockMode } from "../config";
+import { euroRo, ieyo } from "../josa";
 import type { HookStyle } from "../inspire/types";
 import type { CategoryPatterns, MyStats } from "./patterns";
 
@@ -42,8 +43,8 @@ export function ruleStrategy(p: CategoryPatterns, me: MyStats, category: Categor
     if ((mine?.share ?? 0) < (bench?.share ?? 0)) {
       items.push({
         title: `${CONTENT_TYPE_LABEL[p.bestType]} 비중 늘리기`,
-        evidence: `잘된 계정들의 ${CONTENT_TYPE_LABEL[p.bestType]} 평균 참여율은 ${pct(bench?.avgEngagementRate)}로 가장 높고, 게시물의 ${pct(bench?.share)}가 ${CONTENT_TYPE_LABEL[p.bestType]}예요. 사장님은 ${pct(mine?.share)}예요.`,
-        action: `이번 주 게시물 중 절반을 ${CONTENT_TYPE_LABEL[p.bestType]}로 만들어 보세요.`,
+        evidence: `잘된 계정들의 ${CONTENT_TYPE_LABEL[p.bestType]} 평균 참여율은 ${pct(bench?.avgEngagementRate)}로 가장 높고, 게시물의 ${pct(bench?.share)}가 ${ieyo(CONTENT_TYPE_LABEL[p.bestType])}. 사장님은 ${pct(mine?.share)}예요.`,
+        action: `이번 주 게시물 중 절반을 ${euroRo(CONTENT_TYPE_LABEL[p.bestType])} 만들어 보세요.`,
       });
     }
   }
