@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAccount } from "@/lib/guard";
 import { getStore } from "@/lib/store";
@@ -16,6 +17,8 @@ export default async function ReportPage({ params }: { params: Promise<{ week: s
   const report = await getStore().getReport(account.id, week);
   if (!report) notFound();
   const d = report.data;
+  const competitors = await getStore().listCompetitors(account.id);
+  const bestCompetitorId = d.bestCompetitorPost ? competitors.find((c) => c.username === d.bestCompetitorPost!.ownerUsername)?.id : undefined;
   const colorByUser = Object.fromEntries(d.rows.map((r, i) => [r.username, colorFor(r.colorSlot ?? i)]));
 
   return (
@@ -78,6 +81,14 @@ export default async function ReportPage({ params }: { params: Promise<{ week: s
               인스타에서 보기
             </a>
           </div>
+          {bestCompetitorId && (
+            <Link
+              href={`/inspire/${encodeURIComponent(bestCompetitorId)}/${encodeURIComponent(d.bestCompetitorPost.id)}`}
+              className="mt-3 block rounded-xl bg-blue-50 py-2.5 text-center text-sm font-medium text-blue-700"
+            >
+              ✨ 이걸 참고해 우리 가게 버전 만들기
+            </Link>
+          )}
         </Card>
       )}
 
