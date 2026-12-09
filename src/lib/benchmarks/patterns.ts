@@ -1,5 +1,5 @@
 import type { Benchmark, ContentType, DailySnapshot, MyPost, Post } from "../types";
-import { average, bestHashtags, contentTypeStats, engagementRate, hashtagStats, latestFollowers, topPosts, type ContentTypeStat, type HashtagStat, type RankedPost } from "../analytics";
+import { average, bestHashtags, contentTypeStats, engagement, engagementRate, hashtagStats, latestFollowers, topPosts, type ContentTypeStat, type HashtagStat, type RankedPost } from "../analytics";
 import { extractFeatures } from "../inspire/features";
 import type { HookStyle } from "../inspire/types";
 
@@ -33,9 +33,65 @@ export interface HookStat {
   avgRate: number | null;
 }
 
+/** 게시물이 잘 터진 계정 순위 한 줄 */
+export interface PostHitRank {
+  benchmark: Benchmark;
+  followers: number;
+  posts: number;
+  /** 게시물 1개당 평균 반응(좋아요 + 댓글) */
+  avgReactions: number | null;
+  /** 반응이 가장 컸던 게시물 */
+  bestPost: (Post & { reactions: number }) | null;
+  /** 가장 잘 된 게시물이 평소(중앙값)의 몇 배였는지. 게시물이 3개 미만이면 null */
+  bestVsUsual: number | null;
+  /** 평소의 HIT_MULTIPLIER배 이상 반응을 받은 게시물 수 */
+  hitPosts: number;
+}
+
+/** "터진 게시물" 기준: 평소(중앙값)의 3배 이상, 반응 20 이상 */
+export const HIT_MULTIPLIER = 3;
+export const HIT_MIN_REACTIONS = 20;
+
+function median(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const v = [...values].sort((a, b) => a - b);
+  const m = Math.floor(v.length / 2);
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+}
+
+/**
+ * 게시물 반응 기준 계정 순위.
+ * 가게 규모(팔로워)가 아니라 게시물 하나하나가 얼마나 반응을 받았는지로 줄을 세웁니다.
+ * 정렬: 가장 잘 된 게시물의 반응 수 → 터진 게시물 수 → 평균 반응.
+ */
+export function rankByPostHits(inputs: BenchmarkInput[]): PostHitRank[] {
+  return inputs
+    .map((i) => {
+      const reactions = i.posts.map((p) => ({ ...p, reactions: engagement(p) }));
+      const best = reactions.reduce<(Post & { reactions: number }) | null>((a, b) => (!a || b.reactions > a.reactions ? b : a), null);
+      const usual = median(reactions.map((r) => r.reactions));
+      const hitLine = usual === null ? Infinity : Math.max(HIT_MIN_REACTIONS, usual * HIT_MULTIPLIER);
+      return {
+        benchmark: i.benchmark,
+        followers: latestFollowers(i.snapshots),
+        posts: i.posts.length,
+        avgReactions: average(reactions.map((r) => r.reactions)),
+        bestPost: best,
+        bestVsUsual: best && usual && reactions.length >= 3 ? best.reactions / usual : null,
+        hitPosts: reactions.length >= 3 ? reactions.filter((r) => r.reactions >= hitLine).length : 0,
+      };
+    })
+    .filter((r) => r.posts > 0)
+    .sort(
+      (a, b) =>
+        (b.bestPost?.reactions ?? 0) - (a.bestPost?.reactions ?? 0) || b.hitPosts - a.hitPosts || (b.avgReactions ?? 0) - (a.avgReactions ?? 0),
+    );
+}
+
 export interface CategoryPatterns {
   days: number;
   accounts: BenchmarkAccountStats[];
+  postHits: PostHitRank[];
   postsPerWeek: number;
   typeStats: ContentTypeStat[];
   bestType: ContentType | null;
@@ -126,6 +182,7 @@ export function computePatterns(inputs: BenchmarkInput[], days: number): Categor
   return {
     days,
     accounts,
+    postHits: rankByPostHits(inputs),
     postsPerWeek: average(accounts.map((a) => a.postsPerWeek)) ?? 0,
     typeStats,
     bestType,

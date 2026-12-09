@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeMyStats, computePatterns } from "@/lib/benchmarks/patterns";
+import { computeMyStats, computePatterns, rankByPostHits } from "@/lib/benchmarks/patterns";
 import { ruleStrategy } from "@/lib/benchmarks/strategy";
 import { getOrCreateStrategy, loadBenchmarkPatterns } from "@/lib/benchmarks";
 import { DEMO_ACCOUNT_ID, MockStore, resetMockDb } from "@/lib/store/mock";
@@ -77,5 +77,32 @@ describe("목업 모드", () => {
     expect(s?.category).toBe("nail");
     expect(await getOrCreateStrategy(account, "nail", { create: false })).toEqual(s);
     expect((await loadBenchmarkPatterns("beauty")).accounts).toHaveLength(4);
+  });
+});
+
+describe("게시물 반응 순위", () => {
+  const snaps = (f: number) => [{ date: "2026-12-09", followersCount: f, mediaCount: 1 }];
+  const posts = (owner: string, likes: number[]) => likes.map((l) => post({ ownerUsername: owner, likeCount: l }));
+
+  it("팔로워가 적어도 게시물이 터진 계정이 위로 온다", () => {
+    const ranks = rankByPostHits([
+      { benchmark: bm("big"), snapshots: snaps(100000), posts: posts("big", [500, 520, 480, 510]) },
+      { benchmark: bm("small"), snapshots: snaps(800), posts: posts("small", [20, 25, 3000, 22]) },
+    ]);
+    expect(ranks.map((r) => r.benchmark.username)).toEqual(["small", "big"]);
+    expect(ranks[0].bestPost?.reactions).toBe(3000);
+    expect(ranks[0].hitPosts).toBe(1);
+    expect(ranks[0].bestVsUsual).toBeCloseTo(3000 / 23.5);
+    expect(ranks[1].hitPosts).toBe(0);
+  });
+
+  it("게시물이 없거나 너무 적으면 배수를 계산하지 않는다", () => {
+    const ranks = rankByPostHits([
+      { benchmark: bm("none"), snapshots: snaps(10), posts: [] },
+      { benchmark: bm("few"), snapshots: snaps(10), posts: posts("few", [100, 5]) },
+    ]);
+    expect(ranks.map((r) => r.benchmark.username)).toEqual(["few"]);
+    expect(ranks[0].bestVsUsual).toBeNull();
+    expect(ranks[0].hitPosts).toBe(0);
   });
 });
