@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { MockStore, DEMO_ACCOUNT_ID, resetMockDb } from "@/lib/store/mock";
+import { loadAccountData } from "@/lib/data";
+import { buildSuggestionInput } from "@/lib/ai/input";
+import { ruleBasedSuggestions } from "@/lib/ai/rules";
+import { ensureLatestReport } from "@/lib/report";
+import { addCompetitor, UserFacingError } from "@/lib/collect";
+
+describe("목업 모드 리포트", () => {
+  it("데모 계정으로 지난 4주 리포트와 제안 3개를 만든다", async () => {
+    resetMockDb();
+    const store = new MockStore();
+    const account = (await store.getAccount(DEMO_ACCOUNT_ID))!;
+    const report = await ensureLatestReport(account);
+    expect(report.data.rows).toHaveLength(4);
+    expect(report.data.rows[0].isMe).toBe(true);
+    expect(report.data.suggestions).toHaveLength(3);
+    expect(report.data.suggestionSource).toBe("rule");
+    expect((await store.listReports(account.id)).length).toBe(4);
+  });
+
+  it("규칙 기반 제안은 내가 안 쓴 경쟁 태그를 우선", async () => {
+    resetMockDb();
+    const account = (await new MockStore().getAccount(DEMO_ACCOUNT_ID))!;
+    const input = buildSuggestionInput(await loadAccountData(account, 28));
+    const s = ruleBasedSuggestions(input);
+    expect(s).toHaveLength(3);
+    for (const tag of s[0].hashtags) {
+      if (input.competitorBestTags.some((t) => !input.myTags.includes(t.tag))) expect(input.myTags).not.toContain(tag);
+    }
+  });
+
+  it("경쟁 가게는 3곳까지, 개인 계정은 거절", async () => {
+    resetMockDb();
+    const account = (await new MockStore().getAccount(DEMO_ACCOUNT_ID))!;
+    await expect(addCompetitor(account, "new_shop")).rejects.toThrow(UserFacingError);
+    const store = new MockStore();
+    const [first] = await store.listCompetitors(account.id);
+    await store.removeCompetitor(account.id, first.id);
+    await expect(addCompetitor(account, "personal_kim")).rejects.toThrow("비교할 수 없어요");
+    const c = await addCompetitor(account, "@New_Shop");
+    expect(c.username).toBe("new_shop");
+    expect((await store.getCompetitorSnapshots(c.id, "2000-01-01")).length).toBeGreaterThan(20);
+  });
+});
