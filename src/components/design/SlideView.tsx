@@ -5,11 +5,12 @@ import "pretendard/dist/web/static/pretendard-dynamic-subset.css";
 import "./templates.css";
 import { TEMPLATES, parsePairs, type ThemeId } from "@/lib/design/templates";
 import type { PhotoPlacement, Slide } from "@/lib/design/model";
+import { photoSrc } from "@/lib/design/local";
 
 export interface SlideViewProps {
   slide: Slide;
   theme: ThemeId;
-  /** "2 / 5" (넘겨 보는 사진의 가운데 장) */
+  /** "2 / 5" (카드뉴스의 가운데 장) */
   page?: string;
   editable?: boolean;
   onText?: (key: string, value: string) => void;
@@ -21,7 +22,8 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 /** 사진 한 칸: 끌어서 위치 옮기기, 확대는 편집 패널에서 */
 function Photo({ p, index, editable, onPhoto, label = "사진 넣기" }: { p: PhotoPlacement | null; index: number; editable?: boolean; onPhoto?: SlideViewProps["onPhoto"]; label?: string }) {
   const start = useRef<{ x: number; y: number; px: number; py: number; w: number; h: number } | null>(null);
-  if (!p) return <div className="ph empty">{editable ? `＋ ${label}` : ""}</div>;
+  const src = p ? photoSrc(p.photoId) : "";
+  if (!p || !src) return <div className="ph empty">{editable ? `＋ ${label}` : ""}</div>;
   const down = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!editable || !onPhoto) return;
     const r = e.currentTarget.getBoundingClientRect();
@@ -38,7 +40,7 @@ function Photo({ p, index, editable, onPhoto, label = "사진 넣기" }: { p: Ph
   return (
     <div className={`ph${editable ? " drag" : ""}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`/api/photos/${p.photoId}`} alt="" style={{ objectPosition: `${p.x}% ${p.y}%`, transform: `scale(${p.zoom})`, transformOrigin: `${p.x}% ${p.y}%` }} draggable={false} crossOrigin="anonymous" />
+      <img src={src} alt="" style={{ objectPosition: `${p.x}% ${p.y}%`, transform: `scale(${p.zoom})`, transformOrigin: `${p.x}% ${p.y}%` }} draggable={false} crossOrigin="anonymous" />
     </div>
   );
 }

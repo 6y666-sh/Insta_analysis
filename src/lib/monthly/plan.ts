@@ -49,7 +49,7 @@ export function pickDates(planMonth: string, preferred: string[], n: number, clo
   return open.slice(0, n);
 }
 
-/** 사진·영상 여건에 맞는 형식별 개수 (12개 기준: 릴스 6 · 넘겨 보는 사진 4 · 사진 1장 2) */
+/** 사진·영상 여건에 맞는 형식별 개수 (12개 기준: 릴스 6 · 카드뉴스 4 · 사진 1장 2) */
 export function typeQuota(canVideo: boolean, n = PLAN_SIZE): Record<ContentType, number> {
   if (!canVideo) {
     const carousel = Math.round(n * 0.6);
@@ -272,7 +272,7 @@ const SYSTEM = `당신은 동네 소상공인(카페·네일숍·뷰티숍) 사�
 - 사장님이 입력하지 않은 행사·할인·신메뉴는 지어내지 않습니다.
 - 공식은 반응이 좋았던 것(평소 대비 배수가 큰 것) 위주로 고르되, 같은 공식은 2번까지만 씁니다.
 - 형식별 개수를 지킵니다. 쉬는 날에는 넣지 않습니다. 같은 날 2개를 넣지 않습니다.
-- 사장님이 바로 이해할 수 있는 쉬운 한국어 존댓말로 씁니다. "도달·참여율·캐러셀" 대신 "본 사람, 좋아요·댓글, 넘겨 보는 사진"이라고 씁니다.`;
+- 사장님이 바로 이해할 수 있는 쉬운 한국어 존댓말로 씁니다. "도달·참여율·캐러셀" 대신 "본 사람, 좋아요·댓글, 카드뉴스(넘겨 보는 사진)"이라고 씁니다.`;
 
 /** 공식 + 가게 정보로 다음 달 계획 만들기 (키가 있으면 AI, 없거나 실패하면 규칙) */
 export async function generateContentPlan(ctx: PlanContext): Promise<{ plan: ContentPlanItem[]; source: "ai" | "rule" }> {

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { ContentDraft } from "@/lib/monthly/types";
 
-/** 만들어진 게시물 초안: 캡션·해시태그(복사), 릴스 대본, 넘겨 보는 사진 구성, 촬영 목록 */
+/** 만들어진 게시물 초안: 캡션·해시태그(복사), 릴스 대본, 카드뉴스 구성, 촬영 목록 */
 export function DraftView({ draft }: { draft: ContentDraft }) {
   const [copied, setCopied] = useState(false);
   const full = `${draft.caption}\n\n${draft.hashtags.map((t) => `#${t}`).join(" ")}`;
@@ -51,7 +51,7 @@ export function DraftView({ draft }: { draft: ContentDraft }) {
 
       {draft.slides && (
         <div>
-          <div className="text-xs font-semibold text-blue-700">넘겨 보는 사진 구성</div>
+          <div className="text-xs font-semibold text-blue-700">카드뉴스 구성</div>
           <ol className="mt-1 space-y-1 text-sm text-neutral-800">
             {draft.slides.map((s, i) => (
               <li key={i} className="rounded-lg bg-white p-2">

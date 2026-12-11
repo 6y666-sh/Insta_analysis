@@ -42,7 +42,7 @@ describe("콘텐츠 종류 23가지", () => {
 });
 
 describe("매주 추천", () => {
-  it("3개 = 릴스·넘겨 보는 사진·사진 1장, 종류는 모두 다르고 뜨는 종류 우선", () => {
+  it("3개 = 릴스·카드뉴스·사진 1장, 종류는 모두 다르고 뜨는 종류 우선", () => {
     const recs = pickWeekly(ctx());
     expect(recs.map((r) => r.format)).toEqual(["reels", "carousel", "photo"]);
     expect(new Set(recs.map((r) => r.kindId)).size).toBe(3);

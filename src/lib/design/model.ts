@@ -1,6 +1,10 @@
 import { TEMPLATES, type TemplateId, type ThemeId } from "./templates";
 import type { KindId } from "../kinds";
 
+/** 체험 모드에서 휴대폰 브라우저에만 저장한 사진 번호 (서버에는 없음) */
+export const LOCAL_PHOTO_PREFIX = "local-";
+export const isLocalPhoto = (id: string) => id.startsWith(LOCAL_PHOTO_PREFIX) && /^local-[a-z0-9-]{8,64}$/.test(id);
+
 /** 사진 한 장의 자리: 보이는 위치(%)와 확대 배율 */
 export interface PhotoPlacement {
   photoId: string;

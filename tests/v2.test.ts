@@ -146,7 +146,7 @@ describe("공식 + 가게 정보로 한 달 계획", () => {
     expect(plan.some((p) => p.formulaId?.startsWith("people"))).toBe(false);
     expect(plan).toHaveLength(12);
   });
-  it("형식 비율: 릴스 6 · 넘겨 보는 사진 4 · 사진 1장 2", () => {
+  it("형식 비율: 릴스 6 · 카드뉴스 4 · 사진 1장 2", () => {
     expect(typeQuota(true)).toEqual({ reels: 6, carousel: 4, photo: 2 });
     const plan = ruleContentPlan(ctx());
     expect(plan.filter((p) => p.contentType === "reels")).toHaveLength(6);

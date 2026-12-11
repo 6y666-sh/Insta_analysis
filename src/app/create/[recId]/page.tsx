@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { requireAccount } from "@/lib/guard";
 import { getStore } from "@/lib/store";
 import { KINDS } from "@/lib/kinds";
-import { datedRecs } from "@/lib/weekly";
+import { datedRecs, findWeeklyRec } from "@/lib/weekly";
+import { isMockMode } from "@/lib/config";
 import { CONTENT_TYPE_LABEL } from "@/lib/types";
 import { Editor } from "@/components/design/Editor";
 
@@ -13,13 +14,13 @@ export default async function CreatePage({ params }: { params: Promise<{ recId: 
   const { recId } = await params;
   const account = await requireAccount();
   const store = getStore();
-  const plan = /^\d{4}-\d{2}-\d{2}-/.test(recId) ? await store.getWeeklyPlan(account.id, recId.slice(0, 10)) : null;
-  const rec = plan?.recs.find((r) => r.id === recId);
-  if (!rec) notFound();
+  const found = await findWeeklyRec(account, recId);
+  if (!found) notFound();
+  const { plan, rec } = found;
   const kind = KINDS[rec.kindId];
   const design = await store.getDesign(account.id, recId);
   const d = rec.draft;
-  const date = datedRecs(plan!).find((r) => r.id === recId)?.date ?? plan!.weekStart;
+  const date = datedRecs(plan).find((r) => r.id === recId)?.date ?? plan.weekStart;
 
   return (
     <div className="space-y-4">
@@ -45,6 +46,7 @@ export default async function CreatePage({ params }: { params: Promise<{ recId: 
         hashtags={d?.hashtags ?? []}
         reelScript={d?.reelScript ?? null}
         initial={design}
+        local={isMockMode()}
       />
     </div>
   );
