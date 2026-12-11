@@ -75,7 +75,9 @@ npm run dev                  # http://localhost:3000
 3. 데이터 삭제 콜백 URL에 `{APP_URL}/api/auth/facebook/data-deletion`을 넣습니다.
 4. 앱 역할 → 테스터에 베타 사장님들의 Facebook 계정을 추가합니다. 심사(고급 액세스) 전에는 이 계정만 로그인할 수 있습니다.
 5. 각 테스터의 인스타 계정은 **비즈니스 또는 크리에이터 계정**이고 **Facebook 페이지와 연결**돼 있어야 합니다.
-6. 요청 권한: `instagram_basic`, `instagram_manage_insights`, `pages_show_list`, `pages_read_engagement`.
+6. 요청 권한: `instagram_basic`, `instagram_manage_insights`, `pages_show_list`, `pages_read_engagement`, `business_management`.
+   `business_management`가 없으면 비즈니스 포트폴리오가 가진 페이지가 목록에 안 나와 "인스타 비즈니스 계정을 찾지 못했어요" 오류가 납니다.
+   대시보드의 "API setup with Unified login"(config_id 방식)이 아니라 **비즈니스용 Facebook 로그인 → 설정**의 유효한 OAuth 리디렉션 URI에 주소를 넣습니다.
 
 ### 3. 환경 변수
 
