@@ -6,7 +6,10 @@ export function isMockMode(): boolean {
   return process.env.MOCK_MODE !== "false";
 }
 
-export const MAX_COMPETITORS = 3;
+/** 분석할 계정 최대 개수 (매일 1번 수집, Business Discovery 호출 수 = 계정 수) */
+export const MAX_COMPETITORS = 10;
+/** 처음 등록할 때 가져오는 최근 게시물 수 (매일 수집은 30개) */
+export const FIRST_FETCH_POSTS = 100;
 
 export function requireEnv(name: string): string {
   const value = process.env[name];

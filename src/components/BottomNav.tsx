@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 const ITEMS = [
   { href: "/", label: "홈", icon: "🏠" },
   { href: "/calendar", label: "게시물 만들기", icon: "✨" },
-  { href: "/analysis", label: "경쟁 비교", icon: "📊" },
+  { href: "/analysis", label: "계정 분석", icon: "📊" },
   { href: "/my-posts", label: "내 게시물", icon: "📷" },
   { href: "/settings", label: "설정", icon: "⚙️" },
 ];

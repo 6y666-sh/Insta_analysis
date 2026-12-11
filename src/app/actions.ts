@@ -30,7 +30,7 @@ export async function addCompetitorAction(_prev: AddState, form: FormData): Prom
   try {
     const c = await addCompetitor(account, String(form.get("username") ?? ""));
     revalidatePath("/", "layout");
-    return { error: null, ok: `@${c.username}을(를) 등록했어요.` };
+    return { error: null, ok: `@${c.username}을(를) 넣었어요. 계정 분석 화면에서 바로 볼 수 있어요.` };
   } catch (e) {
     if (e instanceof UserFacingError) return { error: e.message, ok: null };
     console.error(e);

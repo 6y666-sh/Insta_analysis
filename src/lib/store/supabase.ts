@@ -51,6 +51,7 @@ const toPost = (r: Row, owner: string): Post => ({
   commentsCount: r.comments_count ?? 0,
   viewCount: r.view_count,
   permalink: r.permalink,
+  imageUrl: r.image_url ?? null,
 });
 
 const postRow = (p: Post) => ({
@@ -167,7 +168,7 @@ export class SupabaseStore implements Store {
         .upsert({ competitor_id: competitorId, date, followers_count: profile.followersCount, media_count: profile.mediaCount }),
     );
     if (posts.length) {
-      check(await this.sb.from("competitor_posts").upsert(posts.map((p) => ({ competitor_id: competitorId, ...postRow(p) }))));
+      check(await this.sb.from("competitor_posts").upsert(posts.map((p) => ({ competitor_id: competitorId, ...postRow(p), image_url: p.imageUrl ?? null }))));
     }
   }
   async getCompetitorSnapshots(competitorId: string, sinceDay: string) {
