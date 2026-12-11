@@ -27,6 +27,10 @@ export interface WeeklyRec {
   refs: PlanRef[];
   /** 캡션·해시태그·대본·촬영 목록 */
   draft?: ContentDraft | null;
+  /** 올릴 날짜 YYYY-MM-DD (KST). 달력에서 옮길 수 있어요 */
+  date?: string;
+  /** 올릴 시각 HH:MM */
+  time?: string;
 }
 
 export interface WeeklyPlan {
@@ -37,4 +41,6 @@ export interface WeeklyPlan {
   trends: KindTrend[];
   recs: WeeklyRec[];
   story: { title: string; how: string };
+  /** 달력용으로 미리 잡은 주 (기본 글로 채워 둠, 그 주가 오면 AI 글로 다시 써요) */
+  ahead?: boolean;
 }

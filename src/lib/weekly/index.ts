@@ -1,14 +1,14 @@
 import type { Account, Category, ContentType } from "../types";
 import { getStore } from "../store";
 import { loadHits, liftLabel, type HitPost } from "../hits";
-import { addDays, kstDate, weekStartOf } from "../dates";
+import { addDays, kstDate, kstMidnight, weekStartOf } from "../dates";
 import { cutText } from "../format";
 import { firstLineOf } from "../inspire/features";
 import { TOPICS } from "../formulas/topics";
 import { fillMenu } from "../formulas";
 import { KINDS, STORY_IDEAS, classifyKind, kindAllowed, kindsOf, type KindDef, type KindId } from "../kinds";
 import type { MonthlyInput, StoreProfile } from "../profile/types";
-import { generateDraft } from "../monthly/draft";
+import { generateDraft, ruleDraft } from "../monthly/draft";
 import { draftContext } from "../monthly/index";
 import type { ContentPlanItem, PlanRef } from "../monthly/types";
 import type { KindTrend, WeeklyPlan, WeeklyRec } from "./types";
@@ -21,6 +21,8 @@ export const DEFAULT_PER_WEEK = 3;
 export const NO_REPEAT_WEEKS = 2;
 /** 이 기간 넘게 안 해 본 종류가 "새로 시도" 후보 */
 export const TRY_AFTER_WEEKS = 5;
+/** 달력에 미리 채워 두는 주 수 (이번 주 다음부터) */
+export const AHEAD_WEEKS = 5;
 const TREND_DAYS = 7;
 const MIN_RECENT_HITS = 5;
 
@@ -198,25 +200,87 @@ function monthOf(day: string) {
   return day.slice(0, 7);
 }
 
-/** 이번 주 추천이 없으면 만들기 (분석 → 고르기 → 초안). 있으면 그대로 */
-export async function ensureWeeklyPlan(account: Account, now = new Date(), { force = false } = {}): Promise<WeeklyPlan> {
+/** 형식별로 올리기 좋은 요일 (월요일부터 0~6): 넘겨 보는 사진은 화요일, 릴스는 금요일 저녁, 사진 1장은 일요일 */
+const DAY_PREF: Record<ContentType, number[]> = {
+  carousel: [1, 3, 5, 0, 2, 4, 6],
+  reels: [4, 2, 0, 5, 3, 6, 1],
+  photo: [6, 5, 3, 0, 1, 2, 4],
+};
+const TIME_OF: Record<ContentType, string> = { carousel: "12:00", reels: "19:00", photo: "11:00" };
+
+/** 추천마다 올릴 날짜·시각 정하기: 형식별 좋은 요일에서 쉬는 날과 겹치는 날을 피해요 */
+export function scheduleRecs(recs: WeeklyRec[], weekStart: string, closed: Set<string> = new Set()): WeeklyRec[] {
+  const taken = new Set<string>();
+  return recs.map((r) => {
+    if (r.date) {
+      taken.add(r.date);
+      return r;
+    }
+    const days = DAY_PREF[r.format].map((o) => addDays(weekStart, o));
+    const date = days.find((d) => !taken.has(d) && !closed.has(d)) ?? days.find((d) => !taken.has(d)) ?? days[0];
+    taken.add(date);
+    return { ...r, date, time: r.time ?? TIME_OF[r.format] };
+  });
+}
+
+/** 예전에 만든 추천(날짜 없음)도 달력에 놓을 수 있게 */
+export function datedRecs(plan: WeeklyPlan): (WeeklyRec & { date: string; time: string })[] {
+  return scheduleRecs(plan.recs, plan.weekStart).map((r) => ({ ...r, date: r.date!, time: r.time ?? TIME_OF[r.format] }));
+}
+
+/** 그 주에 걸친 달들의 쉬는 날 → YYYY-MM-DD */
+async function closedDaysOf(accountId: string, weekStart: string): Promise<Set<string>> {
+  const months = [...new Set([monthOf(weekStart), monthOf(addDays(weekStart, 6))])];
+  const inputs = await Promise.all(months.map((m) => getStore().getMonthlyInput(accountId, m)));
+  const out = new Set<string>();
+  inputs.forEach((inp, i) => inp?.closedDays.forEach((d) => out.add(`${months[i]}-${String(d).padStart(2, "0")}`)));
+  return out;
+}
+
+export interface EnsureOptions {
+  force?: boolean;
+  /** 이번 주 말고 다른 주 (달력에서 미리 잡을 때) */
+  weekStart?: string;
+}
+
+/**
+ * 그 주 추천이 없으면 만들기 (분석 → 고르기 → 날짜 → 초안). 있으면 그대로.
+ * 다음 주부터는 "미리 잡은 주"라 기본 글로 빠르게 채우고, 그 주가 오면 아직 안 만든 게시물만 AI 글로 다시 써요.
+ */
+export async function ensureWeeklyPlan(account: Account, now = new Date(), { force = false, weekStart: target }: EnsureOptions = {}): Promise<WeeklyPlan> {
   const store = getStore();
-  const weekStart = weekStartOf(now);
+  const current = weekStartOf(now);
+  const weekStart = target ?? current;
+  const ahead = weekStart > current;
   const existing = await store.getWeeklyPlan(account.id, weekStart);
-  if (existing && !force) return existing;
-  const [hits, history, profile, input] = await Promise.all([
+  if (existing && !force) {
+    if (existing.ahead && !ahead) return upgradeAheadPlan(account, existing, now);
+    return existing;
+  }
+  const [hits, history, profile, input, closed] = await Promise.all([
     loadHits(account.category, now),
-    store.listWeeklyPlans(account.id, TRY_AFTER_WEEKS + 1),
+    store.listWeeklyPlans(account.id, TRY_AFTER_WEEKS + AHEAD_WEEKS + 2),
     store.getStoreProfile(account.id),
     store.getMonthlyInput(account.id, monthOf(weekStart)),
+    closedDaysOf(account.id, weekStart),
   ]);
   const past = history.filter((p) => p.weekStart < weekStart);
   const within = (weeks: number) => past.filter((p) => p.weekStart >= addDays(weekStart, -7 * weeks)).flatMap((p) => p.recs.map((r) => r.kindId));
   const usedInputs = past.flatMap((p) => p.recs.map((r) => r.input).filter((v): v is string => !!v));
   const { trends, windowDays } = kindTrends(hits, account.category, now);
-  const recs = pickWeekly({ weekStart, category: account.category, trends, hits, recentKinds: within(NO_REPEAT_WEEKS), olderKinds: within(TRY_AFTER_WEEKS), profile, input, usedInputs });
-  const ctx = await draftContext(account, monthOf(kstDate(now)));
-  const drafts = await Promise.all(recs.map((r) => generateDraft(recToPlanItem(r, weekStart), ctx).catch(() => null)));
+  const picked = pickWeekly({ weekStart, category: account.category, trends, hits, recentKinds: within(NO_REPEAT_WEEKS), olderKinds: within(TRY_AFTER_WEEKS), profile, input, usedInputs });
+  // 다시 고를 때도 사장님이 옮겨 둔 날짜는 그대로
+  const keepDates = new Map((existing?.recs ?? []).map((r) => [r.id, r]));
+  const recs = scheduleRecs(
+    picked.map((r) => {
+      const old = keepDates.get(r.id);
+      return old?.date ? { ...r, date: old.date, time: old.time } : r;
+    }),
+    weekStart,
+    closed,
+  );
+  const ctx = await draftContext(account, monthOf(ahead ? weekStart : kstDate(now)));
+  const drafts = ahead ? recs.map((r) => ruleDraft(recToPlanItem(r, weekStart), ctx)) : await Promise.all(recs.map((r) => generateDraft(recToPlanItem(r, weekStart), ctx).catch(() => null)));
   recs.forEach((r, i) => (r.draft = drafts[i]));
   const plan: WeeklyPlan = {
     weekStart,
@@ -225,9 +289,63 @@ export async function ensureWeeklyPlan(account: Account, now = new Date(), { for
     trends: trends.slice(0, 5),
     recs,
     story: { ...STORY_IDEAS[weekSeedIndex(weekStart)] },
+    ...(ahead ? { ahead: true } : {}),
   };
   await store.saveWeeklyPlan(account.id, plan);
   return plan;
+}
+
+/** 미리 잡아 둔 주가 이번 주가 되면: 종류·날짜는 그대로 두고, 아직 안 만든 게시물 글만 AI로 다시 써요 */
+async function upgradeAheadPlan(account: Account, plan: WeeklyPlan, now: Date): Promise<WeeklyPlan> {
+  const store = getStore();
+  const ctx = await draftContext(account, monthOf(kstDate(now)));
+  const designs = await Promise.all(plan.recs.map((r) => store.getDesign(account.id, r.id)));
+  const recs = await Promise.all(
+    plan.recs.map(async (r, i) => (designs[i] ? r : { ...r, draft: (await generateDraft(recToPlanItem(r, plan.weekStart), ctx).catch(() => null)) ?? r.draft })),
+  );
+  const { ahead: _ahead, ...rest } = plan;
+  void _ahead;
+  const updated: WeeklyPlan = { ...rest, recs };
+  await store.saveWeeklyPlan(account.id, updated);
+  return updated;
+}
+
+/** 달력 한 달 칸(일요일 시작, 앞뒤 달 날짜 포함) */
+export function monthGrid(month: string): string[] {
+  const first = `${month}-01`;
+  const [y, m] = month.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  const start = addDays(first, -new Date(`${first}T00:00:00Z`).getUTCDay());
+  const end = addDays(last, 6 - new Date(`${last}T00:00:00Z`).getUTCDay());
+  const out: string[] = [];
+  for (let d = start; d <= end; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+/** 달력 칸에 걸친 주 시작일(월요일)들 */
+export function monthWeekStarts(month: string): string[] {
+  const grid = monthGrid(month);
+  const out: string[] = [];
+  for (let ws = weekStartOf(kstMidnight(grid[0])); ws <= grid[grid.length - 1]; ws = addDays(ws, 7)) out.push(ws);
+  return out;
+}
+
+/**
+ * 달력에 보여 줄 주간 계획들. 지난 주는 저장된 것만, 이번 주는 만들고,
+ * 다음 주부터는 AHEAD_WEEKS 안에서 순서대로 미리 잡아요 (앞 주와 종류가 겹치지 않게 차례로).
+ */
+export async function plansForMonth(account: Account, month: string, now = new Date()): Promise<{ plans: WeeklyPlan[]; aheadUntil: string }> {
+  const store = getStore();
+  const current = weekStartOf(now);
+  const aheadUntil = addDays(current, 7 * AHEAD_WEEKS);
+  const weeks = monthWeekStarts(month);
+  const lastNeeded = weeks.filter((w) => w <= aheadUntil).at(-1);
+  const made = new Map<string, WeeklyPlan>();
+  if (lastNeeded && lastNeeded >= current) {
+    for (let ws = current; ws <= lastNeeded; ws = addDays(ws, 7)) made.set(ws, await ensureWeeklyPlan(account, now, { weekStart: ws }));
+  }
+  const plans = await Promise.all(weeks.map(async (w) => made.get(w) ?? (w < current ? store.getWeeklyPlan(account.id, w) : null)));
+  return { plans: plans.filter((p): p is WeeklyPlan => !!p), aheadUntil };
 }
 
 function weekSeedIndex(weekStart: string) {
@@ -239,12 +357,15 @@ export async function swapWeeklyRec(account: Account, weekStart: string, recId: 
   const store = getStore();
   const plan = await store.getWeeklyPlan(account.id, weekStart);
   if (!plan) return null;
-  const [hits, history, profile] = await Promise.all([loadHits(account.category), store.listWeeklyPlans(account.id, 3), store.getStoreProfile(account.id)]);
-  const recentKinds = history.filter((p) => p.weekStart < weekStart).flatMap((p) => p.recs.map((r) => r.kindId));
+  const [hits, history, profile] = await Promise.all([loadHits(account.category), store.listWeeklyPlans(account.id, AHEAD_WEEKS + NO_REPEAT_WEEKS + 2), store.getStoreProfile(account.id)]);
+  const recentKinds = history.filter((p) => p.weekStart < weekStart && p.weekStart >= addDays(weekStart, -7 * NO_REPEAT_WEEKS)).flatMap((p) => p.recs.map((r) => r.kindId));
+  const old = plan.recs.find((r) => r.id === recId);
   const next = swapPick(plan, recId, { category: account.category, hits, recentKinds, olderKinds: [], profile, input: null });
   if (!next) return plan;
+  next.date = old?.date;
+  next.time = old?.time;
   const ctx = await draftContext(account, monthOf(kstDate(new Date())));
-  next.draft = await generateDraft(recToPlanItem(next, weekStart), ctx).catch(() => null);
+  next.draft = plan.ahead ? ruleDraft(recToPlanItem(next, weekStart), ctx) : await generateDraft(recToPlanItem(next, weekStart), ctx).catch(() => null);
   // 바꾼 추천의 완성본은 새로 만들어야 하니 지난 것은 지워요
   await store.deleteDesign(account.id, recId);
   const updated = { ...plan, recs: plan.recs.map((r) => (r.id === recId ? next : r)) };
@@ -252,12 +373,34 @@ export async function swapWeeklyRec(account: Account, weekStart: string, recId: 
   return updated;
 }
 
-/** 가게 정보·이번 달 정보가 바뀌면, 아직 만든 완성본이 없는 이번 주 추천은 새로 */
+/** 가게 정보·이번 달 정보가 바뀌면, 아직 만든 완성본이 없는 이번 주·미리 잡은 주 추천은 새로 (옮겨 둔 날짜는 그대로) */
 export async function refreshWeeklyPlanIfUntouched(account: Account, now = new Date()): Promise<void> {
   const store = getStore();
-  const plan = await store.getWeeklyPlan(account.id, weekStartOf(now));
-  if (!plan) return;
-  const designs = await Promise.all(plan.recs.map((r) => store.getDesign(account.id, r.id)));
-  if (designs.some(Boolean)) return;
-  await ensureWeeklyPlan(account, now, { force: true });
+  const current = weekStartOf(now);
+  const plans = (await store.listWeeklyPlans(account.id, AHEAD_WEEKS + 2)).filter((p) => p.weekStart >= current).sort((a, b) => a.weekStart.localeCompare(b.weekStart));
+  for (const plan of plans) {
+    const designs = await Promise.all(plan.recs.map((r) => store.getDesign(account.id, r.id)));
+    if (designs.some(Boolean)) continue;
+    await ensureWeeklyPlan(account, now, { force: true, weekStart: plan.weekStart });
+  }
+}
+
+export type MoveResult = { ok: true } | { ok: false; error: string };
+
+/** 달력에서 게시물 날짜 옮기기: 빈 날로만, 쉬는 날은 안 돼요 */
+export async function moveWeeklyRec(account: Account, recId: string, date: string, now = new Date()): Promise<MoveResult> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) return { ok: false, error: "날짜를 다시 골라 주세요." };
+  const store = getStore();
+  const weekStart = recId.slice(0, 10);
+  const plan = /^\d{4}-\d{2}-\d{2}$/.test(weekStart) ? await store.getWeeklyPlan(account.id, weekStart) : null;
+  if (!plan || !plan.recs.some((r) => r.id === recId)) return { ok: false, error: "게시물을 찾지 못했어요." };
+  if (date < kstDate(now)) return { ok: false, error: "지난 날짜로는 옮길 수 없어요." };
+  const closed = await closedDaysOf(account.id, weekStartOf(kstMidnight(date)));
+  if (closed.has(date)) return { ok: false, error: "쉬는 날로는 옮길 수 없어요." };
+  const nearby = await store.listWeeklyPlans(account.id, AHEAD_WEEKS + NO_REPEAT_WEEKS + 8);
+  const taken = nearby.flatMap((p) => datedRecs(p)).some((r) => r.date === date && r.id !== recId);
+  if (taken) return { ok: false, error: "그날은 이미 게시물이 있어요." };
+  const recs = datedRecs(plan).map((r) => (r.id === recId ? { ...r, date } : r));
+  await store.saveWeeklyPlan(account.id, { ...plan, recs });
+  return { ok: true };
 }

@@ -9,7 +9,6 @@ import { addDays, formatWeekRange, kstDate, weekStartOf, inWeek } from "@/lib/da
 import { num, signed } from "@/lib/format";
 import { CONTENT_TYPE_LABEL } from "@/lib/types";
 import { getStore } from "@/lib/store";
-import { lastCompletedMonth } from "@/lib/monthly/months";
 
 export const dynamic = "force-dynamic";
 
@@ -53,8 +52,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
         <div className="mt-0.5 text-xl font-extrabold">{profile ? "이번 주 게시물 만들기 →" : "가게 정보 5분 입력하고 게시물 받기 →"}</div>
       </Link>
       {profile && (
-        <Link href={`/monthly/${lastCompletedMonth(new Date())}`} className="block text-right text-sm text-blue-700">
-          한 달 계획 보기 →
+        <Link href="/calendar" className="block text-right text-sm text-blue-700">
+          한 달 달력 보기 →
         </Link>
       )}
 

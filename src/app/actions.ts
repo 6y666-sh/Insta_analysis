@@ -178,4 +178,5 @@ export async function saveMonthlyInputAction(form: FormData) {
   await refreshWeeklyPlanIfUntouched(account);
   revalidatePath(`/monthly/${month}`);
   revalidatePath("/week");
+  revalidatePath("/calendar");
 }
