@@ -7,7 +7,8 @@ import { isMockMode } from "../config";
 import { checkCopy } from "../inspire/similarity";
 import { eulReul, eunNeun } from "../josa";
 import { shortDay } from "./months";
-import { TONES, normalizeTone, type Register, type StoreProfile, type ToneId } from "../profile/types";
+import { TONES, mimicSampleOf, normalizeTone, type Register, type StoreProfile, type ToneId } from "../profile/types";
+import { analyzeToneSample, describeHabits, mimicStyle } from "../profile/mimic";
 import { refsOf, type ContentDraft, type ContentPlanItem, type ReelScene } from "./types";
 
 export interface DraftContext {
@@ -26,6 +27,10 @@ const EMOJI_ALL = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu;
 /** 사장님 설정 반영: 이모지 적게, 쓰면 안 되는 말 빼기 */
 export function applyStyle(text: string, profile: StoreProfile | null | undefined): string {
   let t = text;
+  // "내 말투 따라 하기": 평소 글의 말끝·물결·웃음·느낌표·이모지 습관대로
+  const sample = mimicSampleOf(profile);
+  const habits = sample ? analyzeToneSample(sample) : null;
+  if (habits) t = mimicStyle(t, habits);
   if (profile?.emoji === "few") t = t.replace(EMOJI_ALL, "").replace(/[ \t]+\n/g, "\n").replace(/ {2,}/g, " ").trim();
   for (const w of profile?.bannedWords ?? []) if (w) t = t.split(w).join("");
   return t;
@@ -289,7 +294,7 @@ const SYSTEM = `당신은 동네 소상공인(카페·네일숍·뷰티숍) 사�
 이번 달 게시물 계획 하나와 그 계획이 따르는 "공식"(같은 업종 잘된 게시물의 구성)을 받아, 사장님이 바로 찍고 올릴 수 있는 게시물 초안을 만듭니다.
 
 반드시 지킬 것:
-- 캡션·첫 줄·릴스 자막·카드뉴스 글은 가게정보.말투(설명과 예시 문장)를 따라 새로 씁니다. 반말 말투면 반말로 씁니다. "사장님글예시"가 있으면 그 글의 문장 길이·끝맺음·이모지 습관을 가장 먼저 따르되, 문장을 그대로 가져오지는 않습니다.
+- 캡션·첫 줄·릴스 자막·카드뉴스 글은 가게정보.말투(설명과 예시 문장)를 따라 새로 씁니다. 반말 말투면 반말로 씁니다. "사장님글예시"가 있으면 그 글의 문장 길이·끝맺음(예: ~용)·물결·웃음(ㅎㅎ)·느낌표·이모지 습관을 가장 먼저 그대로 따르되, 문장을 그대로 가져오지는 않습니다.
 - 공식의 구성 순서를 따릅니다. 근거 게시물은 구성만 참고하고, 문장·표현·상호·고유 메뉴·이벤트 내용은 가져오지 않습니다.
 - 사장님이 정한 "쓰면 안 되는 말"은 쓰지 않습니다.
 - 메뉴 가격은 사장님이 입력한 값만 씁니다.
@@ -309,8 +314,10 @@ async function callClaude(item: ContentPlanItem, ctx: DraftContext, feedback?: s
       ? {
           동네: ctx.profile.area,
           메뉴와가격: ctx.profile.menus,
-          말투: { 이름: TONES[toneOf(ctx.profile)].label, 설명: TONES[toneOf(ctx.profile)].guide, 예시문장: TONES[toneOf(ctx.profile)].samples[ctx.category] },
-          사장님글예시: ctx.profile.toneSample || undefined,
+          말투: mimicSampleOf(ctx.profile)
+            ? { 이름: "사장님 평소 말투 따라 하기", 설명: "사장님글예시의 말투를 1순위로 그대로 따름", 읽은습관: describeHabits(analyzeToneSample(mimicSampleOf(ctx.profile)!) ?? analyzeToneSample("오늘도 준비했어요. 편하게 들러 주세요.")!) }
+            : { 이름: TONES[toneOf(ctx.profile)].label, 설명: TONES[toneOf(ctx.profile)].guide, 예시문장: TONES[toneOf(ctx.profile)].samples[ctx.category] },
+          사장님글예시: mimicSampleOf(ctx.profile) ?? undefined,
           이모지: ctx.profile.emoji === "few" ? "거의 안 씀" : "적당히",
           쓰면안되는말: ctx.profile.bannedWords,
           찍을수있는것: ctx.profile.canShoot,

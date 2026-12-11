@@ -15,6 +15,7 @@ import { refreshWeeklyPlanIfUntouched } from "@/lib/weekly";
 import { createDrafts, generateMonthlyReport, lastCompletedMonth, replan } from "@/lib/monthly";
 import { isValidMonth, shiftMonth } from "@/lib/monthly/months";
 import { parseClosedDays, splitList, type StoreProfile, normalizeTone, styleChanged } from "@/lib/profile/types";
+import { analyzeToneSample } from "@/lib/profile/mimic";
 import type { ContentDraft } from "@/lib/monthly/types";
 
 export interface AddState {
@@ -120,6 +121,14 @@ export async function regenerateMonthlyReportAction(form: FormData) {
 
 const CATEGORIES: Category[] = ["cafe", "nail", "beauty"];
 
+/** 말투: 기본 6가지 중 하나, 또는 "내 말투 따라 하기"(평소 글에서 끝맺음이 가장 가까운 기본 말투를 함께 저장) */
+function toneFields(form: FormData): Pick<StoreProfile, "tone" | "toneMode" | "toneSample"> {
+  const sample = String(form.get("toneSample") ?? "").trim().slice(0, 600) || undefined;
+  const habits = form.get("tone") === "mine" && sample ? analyzeToneSample(sample) : null;
+  if (habits) return { tone: habits.baseTone, toneMode: "mine", toneSample: sample };
+  return { tone: normalizeTone(form.get("tone")), toneMode: "preset", toneSample: sample };
+}
+
 /** 가입 입력(가게 정보) 저장 → 이번 달 계획을 가게 정보로 다시 만들고 게시물 화면으로 */
 export async function saveStoreProfileAction(form: FormData) {
   const account = await getCurrentAccount();
@@ -131,8 +140,7 @@ export async function saveStoreProfileAction(form: FormData) {
     storeName: text("storeName") || account.name || account.username,
     area: text("area", 20),
     menus,
-    tone: normalizeTone(form.get("tone")),
-    toneSample: String(form.get("toneSample") ?? "").trim().slice(0, 600) || undefined,
+    ...toneFields(form),
     emoji: form.get("emoji") === "few" ? "few" : "many",
     canShoot: {
       kitchen: form.get("kitchen") === "on",
