@@ -9,6 +9,10 @@
       "schedule": "0 19 * * 1"
     },
     {
+      "path": "/api/cron/weekly-plans",
+      "schedule": "0 21 * * 0"
+    },
+    {
       "path": "/api/cron/weekly-report",
       "schedule": "0 22 * * 0"
     },

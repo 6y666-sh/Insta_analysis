@@ -25,6 +25,10 @@ export interface StoreProfile {
   };
   /** 한 달에 촬영할 수 있는 횟수 */
   shootsPerMonth: number;
+  /** 매주 추천 받을 게시물 수 (2·3·5, 기본 3) */
+  postsPerWeek?: number;
+  /** 완성본 기본 색 */
+  theme?: "cream" | "mono" | "pastel";
   /** 캡션에 쓰면 안 되는 말 */
   bannedWords: string[];
   updatedAt: string;

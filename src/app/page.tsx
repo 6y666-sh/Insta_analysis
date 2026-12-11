@@ -48,10 +48,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
         </a>
       )}
 
-      <Link href={profile ? `/monthly/${lastCompletedMonth(new Date())}` : "/onboarding"} className="block rounded-2xl bg-blue-600 p-4 text-white shadow-sm">
-        <div className="text-xs opacity-90">같은 업종 잘된 게시물로 만드는</div>
-        <div className="mt-0.5 text-xl font-extrabold">{profile ? "이번 달 게시물 12개 보기 →" : "가게 정보 5분 입력하고 게시물 받기 →"}</div>
+      <Link href={profile ? "/week" : "/onboarding"} className="block rounded-2xl bg-blue-600 p-4 text-white shadow-sm">
+        <div className="text-xs opacity-90">같은 업종에서 요즘 잘되는 종류로 · 사진만 올리면 완성</div>
+        <div className="mt-0.5 text-xl font-extrabold">{profile ? "이번 주 게시물 만들기 →" : "가게 정보 5분 입력하고 게시물 받기 →"}</div>
       </Link>
+      {profile && (
+        <Link href={`/monthly/${lastCompletedMonth(new Date())}`} className="block text-right text-sm text-blue-700">
+          한 달 계획 보기 →
+        </Link>
+      )}
 
       <Card
         title="이번 주 리포트"

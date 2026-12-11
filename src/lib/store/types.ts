@@ -2,6 +2,8 @@ import type { MonthlyReport, MonthlyReportSummary } from "../monthly/types";
 import type { MonthlyInput, StoreProfile } from "../profile/types";
 import type { HashtagPost, HashtagSource } from "../hashtags";
 import type { FormulaSet } from "../formulas";
+import type { WeeklyPlan } from "../weekly/types";
+import type { Design } from "../design/model";
 import type { Account, Benchmark, BenchmarkStrategy, Category, Competitor, DailySnapshot, MyPost, Post, Profile, ReportSummary, WeeklyReport } from "../types";
 
 export interface LoginInput {
@@ -74,4 +76,19 @@ export interface Store {
   // 업종별 이번 주 공식 (공용, 주 1번)
   getFormulaSet(category: Category, weekStart: string): Promise<FormulaSet | null>;
   saveFormulaSet(set: FormulaSet): Promise<void>;
+
+  // 매주 추천 (이번 주 뜨는 종류 + 추천 3개 + 초안)
+  getWeeklyPlan(accountId: string, weekStart: string): Promise<WeeklyPlan | null>;
+  /** 최근 것부터 */
+  listWeeklyPlans(accountId: string, limit: number): Promise<WeeklyPlan[]>;
+  saveWeeklyPlan(accountId: string, plan: WeeklyPlan): Promise<void>;
+
+  // 완성본 (글·사진·위치 데이터, 다시 열어 고칠 수 있음)
+  getDesign(accountId: string, recId: string): Promise<Design | null>;
+  saveDesign(accountId: string, design: Design): Promise<void>;
+  deleteDesign(accountId: string, recId: string): Promise<void>;
+
+  // 사장님이 올린 사진 (본인만 볼 수 있음)
+  savePhoto(accountId: string, photo: { mime: string; bytes: Uint8Array }): Promise<{ id: string }>;
+  getPhoto(accountId: string, photoId: string): Promise<{ mime: string; bytes: Uint8Array } | null>;
 }

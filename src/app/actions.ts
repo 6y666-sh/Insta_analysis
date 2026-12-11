@@ -11,6 +11,7 @@ import { getOrCreateStrategy } from "@/lib/benchmarks";
 import { loadInspireContext } from "@/lib/inspire";
 import { generateInspiration } from "@/lib/inspire/generate";
 import type { InspireResult } from "@/lib/inspire/types";
+import { refreshWeeklyPlanIfUntouched } from "@/lib/weekly";
 import { createDrafts, generateMonthlyReport, lastCompletedMonth, replan } from "@/lib/monthly";
 import { isValidMonth, shiftMonth } from "@/lib/monthly/months";
 import { parseClosedDays, splitList, type StoreProfile, normalizeTone, styleChanged } from "@/lib/profile/types";
@@ -140,6 +141,8 @@ export async function saveStoreProfileAction(form: FormData) {
       video: form.get("video") === "on",
     },
     shootsPerMonth: [2, 4, 8].includes(shoots) ? shoots : 4,
+    postsPerWeek: [2, 3, 5].includes(Number(form.get("postsPerWeek"))) ? Number(form.get("postsPerWeek")) : 3,
+    theme: (["cream", "mono", "pastel"] as const).find((t) => t === form.get("theme")) ?? "cream",
     bannedWords: splitList(String(form.get("bannedWords") ?? ""), 20),
     updatedAt: new Date().toISOString(),
   };
@@ -154,8 +157,9 @@ export async function saveStoreProfileAction(form: FormData) {
   if (fresh.category !== account.category) await generateMonthlyReport(fresh, month);
   // 말투·이모지·금지어가 바뀌면 예전 글투로 쓴 초안은 지우고 새로 만들게 해요
   else await replan(fresh, month, new Date(), { keepDrafts: !styleChanged(before, profile) });
+  await refreshWeeklyPlanIfUntouched(fresh);
   revalidatePath("/", "layout");
-  redirect(`/monthly/${month}?saved=profile`);
+  redirect("/week?saved=profile");
 }
 
 /** 매달 1일 입력(신메뉴·행사·쉬는 날) 저장 → 계획 다시 만들기 (그대로인 게시물의 초안은 남김) */
@@ -171,5 +175,7 @@ export async function saveMonthlyInputAction(form: FormData) {
     updatedAt: new Date().toISOString(),
   });
   await replan(account, month);
+  await refreshWeeklyPlanIfUntouched(account);
   revalidatePath(`/monthly/${month}`);
+  revalidatePath("/week");
 }

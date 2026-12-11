@@ -3,6 +3,8 @@ import type { LoginInput, Store } from "./types";
 import type { MonthlyReport, MonthlyReportSummary } from "../monthly/types";
 import { generateAccount, withMockInsights } from "../mock/generate";
 import type { MonthlyInput, StoreProfile } from "../profile/types";
+import type { WeeklyPlan } from "../weekly/types";
+import type { Design } from "../design/model";
 import type { HashtagPost, HashtagSource } from "../hashtags";
 import type { FormulaSet } from "../formulas";
 
@@ -31,6 +33,9 @@ interface MockDb {
   hashtagPosts: Map<string, HashtagPost>;
   hashtagUsage: { igUserId: string; tag: string; at: string }[];
   formulaSets: Map<string, FormulaSet>;
+  weeklyPlans: Map<string, WeeklyPlan>;
+  designs: Map<string, Design>;
+  photos: Map<string, { accountId: string; mime: string; bytes: Uint8Array }>;
   seq: number;
 }
 
@@ -65,6 +70,9 @@ function seed(): MockDb {
     hashtagPosts: new Map(),
     hashtagUsage: [],
     formulaSets: new Map(),
+    weeklyPlans: new Map(),
+    designs: new Map(),
+    photos: new Map(),
     seq: 1,
   };
   const me = generateAccount("my_cafe_demo", { category: "cafe", days: 60, now, postsPerWeek: 1.5, baseFollowers: 1800, mix: [0.75, 0.1, 0.15], displayName: "우리동네 카페 (데모)" });
@@ -381,5 +389,37 @@ export class MockStore implements Store {
   }
   async saveFormulaSet(set: FormulaSet) {
     db().formulaSets.set(`${set.category}|${set.weekStart}`, set);
+  }
+
+  async getWeeklyPlan(accountId: string, weekStart: string) {
+    return structuredClone(db().weeklyPlans.get(`${accountId}|${weekStart}`) ?? null);
+  }
+  async listWeeklyPlans(accountId: string, limit: number) {
+    return [...db().weeklyPlans.entries()]
+      .filter(([k]) => k.startsWith(`${accountId}|`))
+      .map(([, v]) => structuredClone(v))
+      .sort((a, b) => b.weekStart.localeCompare(a.weekStart))
+      .slice(0, limit);
+  }
+  async saveWeeklyPlan(accountId: string, plan: WeeklyPlan) {
+    db().weeklyPlans.set(`${accountId}|${plan.weekStart}`, structuredClone(plan));
+  }
+  async getDesign(accountId: string, recId: string) {
+    return structuredClone(db().designs.get(`${accountId}|${recId}`) ?? null);
+  }
+  async saveDesign(accountId: string, design: Design) {
+    db().designs.set(`${accountId}|${design.recId}`, structuredClone(design));
+  }
+  async deleteDesign(accountId: string, recId: string) {
+    db().designs.delete(`${accountId}|${recId}`);
+  }
+  async savePhoto(accountId: string, photo: { mime: string; bytes: Uint8Array }) {
+    const id = `ph${db().seq++}${Math.random().toString(36).slice(2, 8)}`;
+    db().photos.set(id, { accountId, ...photo });
+    return { id };
+  }
+  async getPhoto(accountId: string, photoId: string) {
+    const p = db().photos.get(photoId);
+    return p && p.accountId === accountId ? { mime: p.mime, bytes: p.bytes } : null;
   }
 }

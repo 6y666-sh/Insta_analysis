@@ -5,6 +5,7 @@ import { extractHashtags } from "@/lib/analytics";
 import { CATEGORY_LABEL, type Category } from "@/lib/types";
 import { TONES, TONE_IDS, type StoreProfile } from "@/lib/profile/types";
 import { saveStoreProfileAction } from "@/app/actions";
+import { THEMES, THEME_IDS } from "@/lib/design/templates";
 
 export const dynamic = "force-dynamic";
 
@@ -153,6 +154,22 @@ export default async function OnboardingPage() {
             <option value="8">8번</option>
           </select>
         </label>
+        <label className="mt-3 block text-xs text-neutral-500">
+          매주 추천 받을 게시물 수
+          <select name="postsPerWeek" defaultValue={String(p.postsPerWeek ?? 3)} className={`${input} mt-1`}>
+            <option value="2">2개</option>
+            <option value="3">3개 (한 달 12개, 추천)</option>
+            <option value="5">5개</option>
+          </select>
+        </label>
+        <p className="mt-3 text-xs text-neutral-500">완성 이미지 기본 색</p>
+        <div className="mt-1 grid grid-cols-3 gap-2">
+          {THEME_IDS.map((t) => (
+            <Choice key={t} name="theme" value={t} checked={(p.theme ?? "cream") === t}>
+              {THEMES[t].label}
+            </Choice>
+          ))}
+        </div>
       </Step>
 
       <Step n={6} title="쓰면 안 되는 말 (선택)" desc="캡션과 해시태그에서 빼 드려요. 쉼표로 나눠 주세요.">
@@ -160,7 +177,7 @@ export default async function OnboardingPage() {
       </Step>
 
       <button type="submit" className="w-full rounded-2xl bg-blue-600 py-4 text-base font-bold text-white shadow-sm">
-        저장하고 이번 달 게시물 보기
+        저장하고 이번 주 게시물 보기
       </button>
       <p className="text-center text-xs text-neutral-500">매달 1일에는 신메뉴·행사·쉬는 날만 1분 동안 물어볼게요.</p>
     </form>

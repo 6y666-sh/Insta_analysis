@@ -152,7 +152,7 @@ export async function replan(account: Account, month: string, now = new Date(), 
   });
 }
 
-async function draftContext(account: Account, month: string): Promise<DraftContext> {
+export async function draftContext(account: Account, month: string): Promise<DraftContext> {
   const data = await load(account, month);
   const profile = await getStore().getStoreProfile(account.id);
   const counts = new Map<string, number>();

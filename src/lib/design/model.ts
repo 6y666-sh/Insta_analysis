@@ -1,0 +1,66 @@
+import { TEMPLATES, type TemplateId, type ThemeId } from "./templates";
+import type { KindId } from "../kinds";
+
+/** 사진 한 장의 자리: 보이는 위치(%)와 확대 배율 */
+export interface PhotoPlacement {
+  photoId: string;
+  /** object-position 가로·세로 (0~100) */
+  x: number;
+  y: number;
+  /** 1 = 꽉 채움, 최대 3 */
+  zoom: number;
+}
+
+export interface Slide {
+  id: string;
+  template: TemplateId;
+  texts: Record<string, string>;
+  photos: (PhotoPlacement | null)[];
+}
+
+/** 완성본 = 그림 파일이 아니라 글·사진·위치 데이터. 언제든 다시 열어 고칠 수 있어요 */
+export interface Design {
+  recId: string;
+  kindId: KindId;
+  theme: ThemeId;
+  slides: Slide[];
+  /** 이 게시물에 올린 사진들 (사진 바꾸기용) */
+  photoIds: string[];
+  /** 처음 만든 상태 (되돌리기용) */
+  original: Slide[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** 템플릿을 바꿀 때 같은 이름의 글과 사진은 그대로 옮깁니다 */
+export function switchTemplate(slide: Slide, to: TemplateId): Slide {
+  const def = TEMPLATES[to];
+  const texts: Record<string, string> = {};
+  for (const f of def.fields) texts[f.key] = slide.texts[f.key] ?? slide.texts.title ?? "";
+  const photos = Array.from({ length: def.photoSlots }, (_, i) => slide.photos[i] ?? slide.photos.find(Boolean) ?? null);
+  return { ...slide, template: to, texts, photos };
+}
+
+/** 빈칸([가격] 같은)이 남은 곳 */
+export function blanksOf(design: Design): string[] {
+  const out = new Set<string>();
+  for (const s of design.slides) for (const v of Object.values(s.texts)) for (const m of v.matchAll(/\[[^\]]+\]/g)) out.add(m[0]);
+  return [...out];
+}
+
+/** 짧게 / 가격 빼기 같은 간단한 고치기 (AI 키가 없을 때) */
+export function ruleRevise(texts: Record<string, string>, instruction: string): Record<string, string> {
+  const out = { ...texts };
+  const short = /짧|줄여|간단/.test(instruction);
+  const noPrice = /가격.*(빼|없)/.test(instruction);
+  for (const [k, v] of Object.entries(out)) {
+    let t = v;
+    if (noPrice) t = t.replace(/(가격\s*)?[\d,]+\s*원|\[가격\]/g, "").replace(/\s*·\s*(?=·|$)/g, "").replace(/^\s*·\s*|\s*·\s*$/g, "").trim();
+    if (short && k !== "items" && k !== "rows") {
+      const first = t.split(/[.!?\n]/)[0].trim();
+      t = first.length && first.length < t.length ? first : t;
+    }
+    out[k] = t;
+  }
+  return out;
+}

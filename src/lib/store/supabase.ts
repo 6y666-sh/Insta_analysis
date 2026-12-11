@@ -3,6 +3,8 @@ import type { MonthlyReport, MonthlyReportSummary } from "../monthly/types";
 import type { Account, Benchmark, BenchmarkStrategy, Category, Competitor, DailySnapshot, MyPost, Post, Profile, ReportSummary, WeeklyReport } from "../types";
 import type { LoginInput, Store } from "./types";
 import { normalizeProfile, type MonthlyInput, type StoreProfile } from "../profile/types";
+import type { WeeklyPlan } from "../weekly/types";
+import type { Design } from "../design/model";
 import type { HashtagPost, HashtagSource } from "../hashtags";
 import type { FormulaSet } from "../formulas";
 import { requireEnv } from "../config";
@@ -104,10 +106,19 @@ export class SupabaseStore implements Store {
     check(await this.sb.from("accounts").update({ category }).eq("id", accountId));
   }
   async deleteAccount(accountId: string) {
+    await this.removePhotoFiles(accountId);
     check(await this.sb.from("accounts").delete().eq("id", accountId));
   }
   async deleteAccountByFbUserId(fbUserId: string) {
+    const rows = check(await this.sb.from("accounts").select("id").eq("fb_user_id", fbUserId));
+    for (const r of rows ?? []) await this.removePhotoFiles(r.id as string);
     check(await this.sb.from("accounts").delete().eq("fb_user_id", fbUserId));
+  }
+  /** 탈퇴하면 올린 사진 파일도 지웁니다 (표는 계정과 함께 지워짐) */
+  private async removePhotoFiles(accountId: string) {
+    const rows = check(await this.sb.from("content_photos").select("path").eq("account_id", accountId));
+    const paths = (rows ?? []).map((r: Row) => r.path as string).filter(Boolean);
+    for (let i = 0; i < paths.length; i += 100) await this.sb.storage.from(PHOTO_BUCKET).remove(paths.slice(i, i + 100));
   }
   async getAccessToken(accountId: string) {
     const data = check(await this.sb.from("accounts").select("access_token_enc").eq("id", accountId).maybeSingle());
@@ -365,4 +376,44 @@ export class SupabaseStore implements Store {
   async saveFormulaSet(set: FormulaSet) {
     check(await this.sb.from("content_formulas").upsert({ category: set.category, week_start: set.weekStart, generated_at: set.generatedAt, data: set }));
   }
+
+  async getWeeklyPlan(accountId: string, weekStart: string): Promise<WeeklyPlan | null> {
+    const data = check(await this.sb.from("weekly_plans").select("data").eq("account_id", accountId).eq("week_start", weekStart).maybeSingle());
+    return data ? (data.data as WeeklyPlan) : null;
+  }
+  async listWeeklyPlans(accountId: string, limit: number): Promise<WeeklyPlan[]> {
+    const rows = check(await this.sb.from("weekly_plans").select("data").eq("account_id", accountId).order("week_start", { ascending: false }).limit(limit));
+    return (rows ?? []).map((r: Row) => r.data as WeeklyPlan);
+  }
+  async saveWeeklyPlan(accountId: string, plan: WeeklyPlan) {
+    check(await this.sb.from("weekly_plans").upsert({ account_id: accountId, week_start: plan.weekStart, data: plan }));
+  }
+  async getDesign(accountId: string, recId: string): Promise<Design | null> {
+    const data = check(await this.sb.from("content_designs").select("data").eq("account_id", accountId).eq("rec_id", recId).maybeSingle());
+    return data ? (data.data as Design) : null;
+  }
+  async saveDesign(accountId: string, design: Design) {
+    check(await this.sb.from("content_designs").upsert({ account_id: accountId, rec_id: design.recId, updated_at: design.updatedAt, data: design }));
+  }
+  async deleteDesign(accountId: string, recId: string) {
+    check(await this.sb.from("content_designs").delete().eq("account_id", accountId).eq("rec_id", recId));
+  }
+  async savePhoto(accountId: string, photo: { mime: string; bytes: Uint8Array }) {
+    const row = check(await this.sb.from("content_photos").insert({ account_id: accountId, mime: photo.mime }).select("id").single()) as Row;
+    const path = `${accountId}/${row.id}`;
+    const up = await this.sb.storage.from(PHOTO_BUCKET).upload(path, photo.bytes, { contentType: photo.mime, upsert: true });
+    if (up.error) throw new Error(`사진 저장 실패: ${up.error.message}`);
+    check(await this.sb.from("content_photos").update({ path }).eq("id", row.id));
+    return { id: row.id as string };
+  }
+  async getPhoto(accountId: string, photoId: string) {
+    const row = check(await this.sb.from("content_photos").select("mime, path").eq("id", photoId).eq("account_id", accountId).maybeSingle());
+    if (!row?.path) return null;
+    const dl = await this.sb.storage.from(PHOTO_BUCKET).download(row.path);
+    if (dl.error || !dl.data) return null;
+    return { mime: row.mime as string, bytes: new Uint8Array(await dl.data.arrayBuffer()) };
+  }
 }
+
+/** 사장님 사진 저장소 (비공개 버킷, 서버가 본인 확인 후 내려줌) */
+const PHOTO_BUCKET = "content-photos";
