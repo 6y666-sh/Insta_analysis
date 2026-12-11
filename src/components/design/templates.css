@@ -1,0 +1,41 @@
+/* 콘텐츠 템플릿 13종. 크기는 컨테이너 너비 기준(cqw)이라 미리보기와 1080px 저장본이 같은 모양 */
+.tpl {
+  --bg: #f7f3ec; --ink: #2b2520; --accent: #c8794a; --soft: #efe5d6; --on: #fff;
+  position: relative; overflow: hidden; background: var(--bg); color: var(--ink);
+  container-type: inline-size; aspect-ratio: 4 / 5; width: 100%;
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+.tpl.story { aspect-ratio: 9 / 16; }
+.tpl.t-mono { --bg: #fff; --ink: #111; --accent: #111; --soft: #eee; --on: #fff; }
+.tpl.t-pastel { --bg: #fdf6f8; --ink: #3a2f45; --accent: #e58fa8; --soft: #e9f1fb; --on: #fff; }
+.tpl .ph { position: absolute; inset: 0; overflow: hidden; background: color-mix(in srgb, var(--ink) 12%, var(--bg)); touch-action: none; }
+.tpl .ph img { width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.tpl .ph.empty { display: grid; place-items: center; color: color-mix(in srgb, var(--ink) 55%, transparent); font-size: 4.5cqw; font-weight: 700; }
+.tpl .ph.drag { cursor: grab; }
+.tpl .t { position: absolute; left: 7cqw; right: 7cqw; }
+.tpl .big { font-size: 9.5cqw; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; white-space: pre-line; }
+.tpl .big.fit { font-size: 7.6cqw; }
+.tpl .mid { font-size: 6cqw; font-weight: 700; line-height: 1.3; white-space: pre-line; }
+.tpl .sm { font-size: 4.2cqw; line-height: 1.5; white-space: pre-line; }
+.tpl .xs { font-size: 3.4cqw; opacity: 0.8; }
+.tpl .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,.6)); pointer-events: none; }
+.tpl .shade.top { background: linear-gradient(180deg, rgba(0,0,0,.55), rgba(0,0,0,0) 40%, rgba(0,0,0,.35)); }
+.tpl .white { color: #fff; }
+.tpl .band { position: absolute; left: 0; right: 0; background: var(--accent); color: var(--on); }
+.tpl .pill { display: inline-block; background: var(--accent); color: var(--on); font-size: 3.6cqw; font-weight: 700; padding: 1cqw 3cqw; border-radius: 99px; }
+.tpl .num { position: absolute; top: 5cqw; right: 5cqw; font-size: 3.6cqw; font-weight: 700; background: rgba(255,255,255,.9); color: #222; border-radius: 99px; padding: .8cqw 2.6cqw; }
+.tpl .badge { position: absolute; top: 6cqw; right: 6cqw; width: 24cqw; height: 24cqw; border-radius: 50%; background: var(--accent); color: var(--on); display: grid; place-items: center; align-content: center; text-align: center; font-weight: 800; font-size: 5cqw; line-height: 1.15; transform: rotate(-8deg); }
+.tpl .row { display: flex; justify-content: space-between; gap: 3cqw; border-bottom: .3cqw dashed color-mix(in srgb, var(--ink) 30%, transparent); padding: 2.2cqw 0; font-size: 4.6cqw; }
+.tpl .row span:last-child { font-weight: 700; white-space: nowrap; }
+.tpl .split { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 1cqw; background: var(--bg); }
+.tpl .split > div { position: relative; }
+.tpl .tag { position: absolute; left: 3cqw; top: 3cqw; background: rgba(0,0,0,.55); color: #fff; font-size: 3.6cqw; font-weight: 700; padding: .8cqw 2.4cqw; border-radius: 2cqw; z-index: 2; }
+.tpl .box { background: var(--soft); border-radius: 3cqw; padding: 4cqw; }
+.tpl .poll { position: absolute; left: 12cqw; right: 12cqw; bottom: 22cqw; background: #fff; border-radius: 4cqw; padding: 4cqw; color: #222; text-align: center; box-shadow: 0 1cqw 4cqw rgba(0,0,0,.2); }
+.tpl .poll .q { font-weight: 700; font-size: 4.6cqw; }
+.tpl .poll .opts { display: flex; gap: 2cqw; margin-top: 2.5cqw; }
+.tpl .poll .opts > * { flex: 1; border: .4cqw solid #ddd; border-radius: 3cqw; padding: 2.5cqw 0; font-weight: 700; font-size: 4.2cqw; }
+.tpl [contenteditable="true"] { outline: none; border-radius: 1cqw; cursor: text; }
+.tpl [contenteditable="true"]:hover { box-shadow: 0 0 0 .5cqw rgba(37, 99, 235, .45); }
+.tpl [contenteditable="true"]:focus { box-shadow: 0 0 0 .6cqw rgba(37, 99, 235, .9); }

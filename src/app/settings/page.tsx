@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireAccount } from "@/lib/guard";
 import { getStore } from "@/lib/store";
 import { MAX_COMPETITORS, isMockMode } from "@/lib/config";
@@ -41,6 +42,12 @@ export default async function SettingsPage() {
         {isMockMode() && (
           <p className="mt-2 text-xs text-amber-700">체험 모드: 아무 아이디나 넣으면 예시 데이터가 만들어져요. personal_로 시작하는 아이디는 개인 계정으로 처리돼요.</p>
         )}
+      </Card>
+
+      <Card title="가게 정보" subtitle="메뉴·말투·찍을 수 있는 것. 게시물을 만들 때 써요.">
+        <Link href="/onboarding" className="block rounded-xl bg-neutral-900 py-2.5 text-center text-sm font-semibold text-white">
+          가게 정보 보기·고치기
+        </Link>
       </Card>
 
       <Card title="업종" subtitle="AI 제안을 업종에 맞게 만들 때 써요">
