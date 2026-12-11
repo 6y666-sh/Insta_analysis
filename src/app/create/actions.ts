@@ -6,7 +6,7 @@ import { getStore } from "@/lib/store";
 import { buildDesign, type Design } from "@/lib/design";
 import { reviseTexts } from "@/lib/design/revise";
 import { TEMPLATES, THEME_IDS } from "@/lib/design/templates";
-import { swapWeeklyRec } from "@/lib/weekly";
+import { moveWeeklyRec, swapWeeklyRec, type MoveResult } from "@/lib/weekly";
 import type { Account } from "@/lib/types";
 
 async function findRec(account: Account, recId: string) {
@@ -24,6 +24,19 @@ export async function swapRecAction(form: FormData) {
   if (!account) return;
   await swapWeeklyRec(account, recId.slice(0, 10), recId);
   revalidatePath("/week");
+  revalidatePath("/calendar");
+}
+
+/** 달력에서 날짜 옮기기 */
+export async function moveRecAction(recId: string, date: string): Promise<MoveResult> {
+  const account = await getCurrentAccount();
+  if (!account) return { ok: false, error: "다시 로그인해 주세요." };
+  const res = await moveWeeklyRec(account, String(recId), String(date));
+  if (res.ok) {
+    revalidatePath("/calendar");
+    revalidatePath("/week");
+  }
+  return res;
 }
 
 /** 올린 사진 + 추천 + 초안 → 처음 완성본 */
@@ -51,6 +64,7 @@ export async function buildDesignAction(recId: string, photoIds: string[]): Prom
   await store.saveDesign(account.id, design);
   revalidatePath(`/create/${recId}`);
   revalidatePath("/week");
+  revalidatePath("/calendar");
   return { design, error: null };
 }
 

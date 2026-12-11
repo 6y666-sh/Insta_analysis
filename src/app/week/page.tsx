@@ -109,8 +109,8 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
         })}
       </section>
 
-      <Link href="/monthly" className="block text-right text-sm text-blue-700">
-        한 달 계획·지난달 성과 보기 →
+      <Link href="/calendar" className="block text-right text-sm text-blue-700">
+        한 달 달력으로 보기 →
       </Link>
 
       <section className="rounded-2xl border border-dashed border-neutral-300 bg-white p-4">

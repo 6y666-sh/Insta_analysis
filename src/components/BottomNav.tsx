@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 const ITEMS = [
   { href: "/", label: "홈", icon: "🏠" },
-  { href: "/week", label: "게시물 만들기", icon: "✨" },
+  { href: "/calendar", label: "게시물 만들기", icon: "✨" },
   { href: "/analysis", label: "경쟁 비교", icon: "📊" },
   { href: "/my-posts", label: "내 게시물", icon: "📷" },
   { href: "/settings", label: "설정", icon: "⚙️" },
@@ -22,8 +22,8 @@ export function BottomNav() {
               ? path === "/"
               : it.href === "/analysis"
                 ? ["/analysis", "/benchmarks", "/inspire"].some((p) => path.startsWith(p))
-                : it.href === "/week"
-                  ? ["/week", "/create", "/monthly", "/reports"].some((p) => path.startsWith(p))
+                : it.href === "/calendar"
+                  ? ["/calendar", "/week", "/create", "/monthly", "/reports"].some((p) => path.startsWith(p))
                   : path.startsWith(it.href);
           return (
             <li key={it.href}>

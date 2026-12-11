@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireAccount } from "@/lib/guard";
 import { getStore } from "@/lib/store";
 import { KINDS } from "@/lib/kinds";
+import { datedRecs } from "@/lib/weekly";
 import { CONTENT_TYPE_LABEL } from "@/lib/types";
 import { Editor } from "@/components/design/Editor";
 
@@ -18,11 +19,12 @@ export default async function CreatePage({ params }: { params: Promise<{ recId: 
   const kind = KINDS[rec.kindId];
   const design = await store.getDesign(account.id, recId);
   const d = rec.draft;
+  const date = datedRecs(plan!).find((r) => r.id === recId)?.date ?? plan!.weekStart;
 
   return (
     <div className="space-y-4">
-      <Link href="/week" className="text-sm text-neutral-500">
-        ← 이번 주 게시물
+      <Link href={`/calendar?m=${date.slice(0, 7)}&d=${date}`} className="text-sm text-neutral-500">
+        ← 달력으로
       </Link>
       <header>
         <p className="text-sm text-neutral-500">
