@@ -12,26 +12,48 @@ import { HBars } from "@/components/HBars";
 import { PostThumb } from "@/components/PostThumb";
 import { analyzeAccount } from "@/lib/accountAnalysis";
 import { signed } from "@/lib/format";
+import { BenchmarkBoard } from "@/components/BenchmarkBoard";
+import { loadBoard, parseBand } from "@/lib/benchmarks/board";
+import { isMockMode } from "@/lib/config";
+import type { Category } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+/** "지금 모으기"가 추천 가게 10여 곳을 한 번에 불러오므로 넉넉히 */
+export const maxDuration = 300;
 
-export default async function AnalysisPage() {
+export default async function AnalysisPage({ searchParams }: { searchParams: Promise<{ bc?: string; band?: string }> }) {
   const account = await requireAccount();
-  const data = await loadAccountData(account, 30);
+  const sp = await searchParams;
+  const boardCategory: Category = (["cafe", "nail", "beauty"] as const).find((c) => c === sp.bc) ?? account.category;
+  const band = parseBand(sp.band);
+  const [data, boardRows] = await Promise.all([loadAccountData(account, 30), loadBoard(account, boardCategory)]);
+  const myAnalysis = analyzeAccount({ posts: data.me.posts, snapshots: data.me.snapshots, followers: data.me.followers, now: new Date() });
+  const board = (
+    <BenchmarkBoard
+      rows={boardRows}
+      me={myAnalysis}
+      myLabel={`${account.name ?? account.username} (나)`}
+      category={boardCategory}
+      band={band}
+      canCollect={!isMockMode()}
+    />
+  );
 
   if (data.competitors.length === 0) {
     return (
-      <>
-        <PageTitle title="계정 분석" />
+      <div className="space-y-4">
+        <PageTitle title="계정 분석" desc="업종에서 잘된 가게들과 내 가게를 비교해 보세요" />
+        {board}
         <Card>
           <Empty>
-            아직 넣은 계정이 없어요.{" "}
+            직접 보고 싶은 계정이 있으면{" "}
             <Link href="/settings" className="text-blue-700 underline">
-              분석할 계정 넣으러 가기
+              분석할 계정으로 넣어 주세요
             </Link>
+            . 10곳까지 넣을 수 있어요.
           </Empty>
         </Card>
-      </>
+      </div>
     );
   }
 
@@ -75,7 +97,7 @@ export default async function AnalysisPage() {
   // 0. 한 표로 나란히 비교 (최근 30일 게시물 기준)
   const now = new Date();
   const compareRows = [
-    { id: null as string | null, label: `${account.name ?? account.username} (나)`, color: colorFor(0), a: analyzeAccount({ posts: data.me.posts, snapshots: data.me.snapshots, followers: data.me.followers, now }) },
+    { id: null as string | null, label: `${account.name ?? account.username} (나)`, color: colorFor(0), a: myAnalysis },
     ...data.competitors.map((c) => ({
       id: c.competitor.id,
       label: c.competitor.name ?? c.competitor.username,
@@ -174,8 +196,9 @@ export default async function AnalysisPage() {
         ))}
       </ul>
 
-      <Link href="/benchmarks" className="block rounded-xl bg-white px-4 py-3 text-sm text-neutral-800 ring-1 ring-neutral-200">
-        🏆 동네 밖, 업종별 잘된 계정과도 비교해 보기 →
+      {board}
+      <Link href={`/benchmarks?c=${boardCategory}`} className="block rounded-xl bg-white px-4 py-3 text-sm text-neutral-800 ring-1 ring-neutral-200">
+        💡 잘된 가게들의 공통점과 이번 주 전략 보기 →
       </Link>
 
       <Card title="팔로워 추이" subtitle="30일 전 대비 증감률. 그래프를 누르면 실제 팔로워 수가 보여요.">

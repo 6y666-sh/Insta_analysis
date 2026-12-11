@@ -231,7 +231,7 @@ export class SupabaseStore implements Store {
   async saveBenchmarkData(benchmarkId: string, date: string, profile: Profile, posts: Post[]) {
     check(await this.sb.from("benchmarks").update({ name: profile.name }).eq("id", benchmarkId));
     check(await this.sb.from("benchmark_daily").upsert({ benchmark_id: benchmarkId, date, followers_count: profile.followersCount, media_count: profile.mediaCount }));
-    if (posts.length) check(await this.sb.from("benchmark_posts").upsert(posts.map((p) => ({ benchmark_id: benchmarkId, ...postRow(p) }))));
+    if (posts.length) check(await this.sb.from("benchmark_posts").upsert(posts.map((p) => ({ benchmark_id: benchmarkId, ...postRow(p), image_url: p.imageUrl ?? null }))));
   }
   async getBenchmarkSnapshots(benchmarkId: string, sinceDay: string) {
     const data = check(await this.sb.from("benchmark_daily").select("*").eq("benchmark_id", benchmarkId).gte("date", sinceDay).order("date"));

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentAccount, clearSession } from "@/lib/session";
-import { addCompetitor, UserFacingError } from "@/lib/collect";
+import { addCompetitor, collectBenchmarks, UserFacingError } from "@/lib/collect";
 import { getStore } from "@/lib/store";
 import { isMockMode } from "@/lib/config";
 import type { BenchmarkStrategy, Category } from "@/lib/types";
@@ -36,6 +36,17 @@ export async function addCompetitorAction(_prev: AddState, form: FormData): Prom
     console.error(e);
     return { error: "등록 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요.", ok: null };
   }
+}
+
+/** 업종별 잘된 가게 중 오늘 아직 안 모은 곳만 지금 모으기 (실제 모드 전용) */
+export async function collectBenchmarksNowAction(form: FormData) {
+  const account = await getCurrentAccount();
+  if (!account || isMockMode()) return;
+  const raw = String(form.get("category") ?? "");
+  const category = (["cafe", "nail", "beauty"] as const).find((c) => c === raw);
+  if (!category) return;
+  await collectBenchmarks({ category, onlyMissingToday: true });
+  revalidatePath("/analysis");
 }
 
 export async function removeCompetitorAction(form: FormData) {

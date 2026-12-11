@@ -1,4 +1,4 @@
-import type { Account, Profile, Post, MyPost } from "./types";
+import type { Account, Category, Profile, Post, MyPost } from "./types";
 import { FIRST_FETCH_POSTS, isMockMode, MAX_COMPETITORS } from "./config";
 import { kstDate, addDays } from "./dates";
 import { getStore } from "./store";
@@ -153,7 +153,7 @@ export async function collectHashtags(): Promise<{ ok: number; failed: number; s
  * Business Discovery는 IG 비즈니스 계정 토큰이 있어야 해서,
  * BENCHMARK_COLLECTOR_ACCOUNT_ID(운영자 계정)가 있으면 그 토큰을, 없으면 첫 연결 계정의 토큰을 씁니다.
  */
-export async function collectBenchmarks(): Promise<{ ok: number; failed: number; skipped?: string }> {
+export async function collectBenchmarks(opts: { category?: Category; onlyMissingToday?: boolean } = {}): Promise<{ ok: number; failed: number; skipped?: string }> {
   const store = getStore();
   const c = await collectorAccount();
   if (!c) return { ok: 0, failed: 0, skipped: "수집용 토큰 없음" };
@@ -162,9 +162,13 @@ export async function collectBenchmarks(): Promise<{ ok: number; failed: number;
   const today = kstDate(new Date());
   let ok = 0;
   let failed = 0;
-  for (const b of await store.listBenchmarks()) {
+  for (const b of await store.listBenchmarks(opts.category)) {
+    const history = await store.getBenchmarkSnapshots(b.id, "2000-01-01");
+    if (opts.onlyMissingToday && history.some((h) => h.date === today)) continue;
     try {
-      const { profile, posts } = await businessDiscovery(collector.igUserId, token, b.username);
+      // 처음 모으는 가게는 최근 게시물 100개, 그 뒤로는 매일 30개
+      const maxPosts = history.length === 0 ? FIRST_FETCH_POSTS : 30;
+      const { profile, posts } = await businessDiscovery(collector.igUserId, token, b.username, maxPosts);
       await store.saveBenchmarkData(b.id, today, profile, posts);
       if (b.status !== "active") await store.setBenchmarkStatus(b.id, "active", null);
       ok++;
