@@ -31,6 +31,8 @@ export interface StoreProfile {
   postsPerWeek?: number;
   /** 완성본 기본 색 */
   theme?: "cream" | "mono" | "pastel";
+  /** 완성본 기본 색 (색 팔레트에서 고른 #RRGGBB). 있으면 theme보다 먼저 */
+  color?: string;
   /** 캡션에 쓰면 안 되는 말 */
   bannedWords: string[];
   updatedAt: string;

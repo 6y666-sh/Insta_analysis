@@ -6,10 +6,13 @@ import "./templates.css";
 import { TEMPLATES, parsePairs, type ThemeId } from "@/lib/design/templates";
 import type { PhotoPlacement, Slide } from "@/lib/design/model";
 import { photoSrc } from "@/lib/design/local";
+import { colorVars } from "@/lib/design/color";
 
 export interface SlideViewProps {
   slide: Slide;
   theme: ThemeId;
+  /** 사장님이 고른 색 (#RRGGBB). 있으면 기본 색보다 먼저 */
+  color?: string;
   /** "2 / 5" (카드뉴스의 가운데 장) */
   page?: string;
   editable?: boolean;
@@ -45,7 +48,7 @@ function Photo({ p, index, editable, onPhoto, label = "사진 넣기" }: { p: Ph
   );
 }
 
-export function SlideView({ slide, theme, page, editable, onText, onPhoto }: SlideViewProps) {
+export function SlideView({ slide, theme, color, page, editable, onText, onPhoto }: SlideViewProps) {
   const def = TEMPLATES[slide.template];
   const tx = slide.texts;
   const maxOf = (k: string) => def.fields.find((f) => f.key === k)?.max ?? 99;
@@ -227,5 +230,9 @@ export function SlideView({ slide, theme, page, editable, onText, onPhoto }: Sli
     }
   })();
 
-  return <div className={`tpl t-${theme}${slide.template === "D1" ? " story" : ""}`}>{body}</div>;
+  return (
+    <div className={`tpl t-${theme}${slide.template === "D1" ? " story" : ""}`} style={colorVars(color) as React.CSSProperties | undefined}>
+      {body}
+    </div>
+  );
 }

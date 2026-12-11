@@ -17,6 +17,8 @@ export interface BuildInput {
   storeName: string;
   photoIds: string[];
   theme?: ThemeId;
+  /** 가게 정보에서 고른 색 */
+  color?: string;
   now?: Date;
 }
 
@@ -116,6 +118,6 @@ export function buildDesign(b: BuildInput): Design {
     }),
   }));
   const at = (b.now ?? new Date()).toISOString();
-  return { recId: b.recId, kindId: b.kindId, theme: b.theme ?? "cream", slides, photoIds: [...b.photoIds], original: structuredClone(slides), createdAt: at, updatedAt: at };
+  return { recId: b.recId, kindId: b.kindId, theme: b.theme ?? "cream", ...(b.color ? { color: b.color } : {}), slides, photoIds: [...b.photoIds], original: structuredClone(slides), createdAt: at, updatedAt: at };
 }
 

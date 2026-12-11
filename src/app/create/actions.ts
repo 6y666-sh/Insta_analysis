@@ -6,6 +6,7 @@ import { getStore } from "@/lib/store";
 import { buildDesign, type Design } from "@/lib/design";
 import { reviseTexts } from "@/lib/design/revise";
 import { TEMPLATES, THEME_IDS } from "@/lib/design/templates";
+import { HEX_RE } from "@/lib/design/color";
 import { findWeeklyRec, moveWeeklyRec, swapWeeklyRec, type MoveResult } from "@/lib/weekly";
 import { isMockMode } from "@/lib/config";
 import { isLocalPhoto } from "@/lib/design/model";
@@ -58,6 +59,7 @@ export async function buildDesignAction(recId: string, photoIds: string[]): Prom
     storeName: profile?.storeName || account.name || account.username,
     photoIds: mine,
     theme: profile?.theme,
+    color: profile?.color,
   });
   await store.saveDesign(account.id, design);
   revalidatePath(`/create/${recId}`);
@@ -74,6 +76,7 @@ export async function saveDesignAction(design: Design): Promise<{ ok: boolean; e
   if (!found) return { ok: false, error: "추천을 찾지 못했어요." };
   const valid =
     THEME_IDS.includes(design.theme) &&
+    (design.color === undefined || HEX_RE.test(String(design.color))) &&
     Array.isArray(design.slides) &&
     design.slides.length > 0 &&
     design.slides.length <= 12 &&

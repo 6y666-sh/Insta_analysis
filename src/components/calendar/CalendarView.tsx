@@ -30,6 +30,7 @@ export interface CalendarItem {
   done: boolean;
   ahead: boolean;
   theme: ThemeId;
+  color?: string;
   slides: Slide[];
 }
 
@@ -85,7 +86,7 @@ export function CalendarView({ month, prevMonth, nextMonth, today, grid, closed,
       alive = false;
     };
   }, [local, ids]);
-  const items = serverItems.map((it) => (mine[it.id] ? { ...it, done: true, theme: mine[it.id].theme, slides: mine[it.id].slides } : it));
+  const items = serverItems.map((it) => (mine[it.id] ? { ...it, done: true, theme: mine[it.id].theme, color: mine[it.id].color, slides: mine[it.id].slides } : it));
   const byDate = new Map(items.map((it) => [it.date, it]));
   const closedSet = new Set(closed);
   const inMonth = items.filter((it) => it.date.startsWith(month));
@@ -194,7 +195,7 @@ export function CalendarView({ month, prevMonth, nextMonth, today, grid, closed,
                 <>
                   {it.done && <span className="absolute right-1 top-0.5 text-[11px] font-black text-emerald-600">✓</span>}
                   <div className="pointer-events-none w-[34px] overflow-hidden rounded-[5px] shadow-sm">
-                    <SlideView slide={it.slides[0]} theme={it.theme} />
+                    <SlideView slide={it.slides[0]} theme={it.theme} color={it.color} />
                   </div>
                   <span className={`whitespace-nowrap rounded-[5px] px-1 text-[9.5px] font-extrabold text-white ${FMT[it.format].bg}`}>{FMT[it.format].short}</span>
                 </>
@@ -263,7 +264,7 @@ function Detail({ item: it, today, onMove, copy }: { item: CalendarItem; today: 
       <div className="-mx-1 mt-3 flex snap-x gap-2 overflow-x-auto px-1 pb-2">
         {it.slides.map((s, i) => (
           <div key={s.id} className={`shrink-0 snap-start overflow-hidden rounded-xl shadow ${s.template === "D1" ? "w-[46%]" : many ? "w-[62%]" : "w-[70%]"}`}>
-            <SlideView slide={s} theme={it.theme} page={many && i > 0 && i < it.slides.length - 1 ? `${i + 1} / ${it.slides.length}` : undefined} />
+            <SlideView slide={s} theme={it.theme} color={it.color} page={many && i > 0 && i < it.slides.length - 1 ? `${i + 1} / ${it.slides.length}` : undefined} />
           </div>
         ))}
       </div>

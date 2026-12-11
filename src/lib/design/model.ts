@@ -27,6 +27,8 @@ export interface Design {
   recId: string;
   kindId: KindId;
   theme: ThemeId;
+  /** 사장님이 고른 색 (#RRGGBB). 없으면 기본 색(theme) */
+  color?: string;
   slides: Slide[];
   /** 이 게시물에 올린 사진들 (사진 바꾸기용) */
   photoIds: string[];

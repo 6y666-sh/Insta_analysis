@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toBlob } from "html-to-image";
 import { SlideView } from "./SlideView";
-import { TEMPLATES, THEMES, THEME_IDS, type TemplateId, type ThemeId } from "@/lib/design/templates";
+import { TEMPLATES, type TemplateId } from "@/lib/design/templates";
+import { THEME_ACCENT } from "@/lib/design/color";
+import { ColorPicker } from "./ColorPicker";
 import { blanksOf, switchTemplate, type Design, type PhotoPlacement, type Slide } from "@/lib/design/model";
 import { buildDesignAction, reviseSlideAction, saveDesignAction } from "@/app/create/actions";
 import { loadLocalDesignWithPhotos, loadLocalPhotos, photoSrc, saveLocalDesign, saveLocalPhoto } from "@/lib/design/local";
@@ -267,7 +269,7 @@ export function Editor(props: EditorProps) {
       <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2">
         {design.slides.map((s, i) => (
           <div key={s.id} role="button" tabIndex={0} onClick={() => setSel(i)} onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && setSel(i)} className={`w-[72%] max-w-[300px] shrink-0 snap-center rounded-md text-left ${i === sel ? "ring-2 ring-blue-600 ring-offset-2" : "cursor-pointer opacity-80"}`}>
-            <SlideView slide={s} theme={design.theme} page={pageOf(design.slides, i)} editable={i === sel} onText={(k, v) => setSlide(i, (x) => ({ ...x, texts: { ...x.texts, [k]: v } }))} onPhoto={i === sel ? onPhoto : undefined} />
+            <SlideView slide={s} theme={design.theme} color={design.color} page={pageOf(design.slides, i)} editable={i === sel} onText={(k, v) => setSlide(i, (x) => ({ ...x, texts: { ...x.texts, [k]: v } }))} onPhoto={i === sel ? onPhoto : undefined} />
             <span className="mt-1 block text-center text-xs text-neutral-500">
               {i + 1}장 · {TEMPLATES[s.template].label}
             </span>
@@ -385,13 +387,14 @@ export function Editor(props: EditorProps) {
       </section>
 
       <section className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
-        <p className="text-xs font-semibold text-neutral-500">가게 색 (모든 장)</p>
-        <div className="mt-1 flex flex-wrap gap-2">
-          {THEME_IDS.map((t: ThemeId) => (
-            <button key={t} onClick={() => update({ ...design, theme: t })} className={`rounded-full border px-3 py-1 text-sm ${design.theme === t ? "border-blue-600 bg-blue-50 font-semibold" : "border-neutral-300"}`}>
-              {THEMES[t].label}
-            </button>
-          ))}
+        <p className="text-xs font-semibold text-neutral-500">색 (모든 장)</p>
+        <div className="mt-2 flex items-start gap-3">
+          <div className="w-[42%] shrink-0 overflow-hidden rounded-lg shadow">
+            <SlideView slide={design.slides[sel] ?? design.slides[0]} theme={design.theme} color={design.color} page={pageOf(design.slides, sel)} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <ColorPicker value={design.color ?? THEME_ACCENT[design.theme]} onChange={(hex) => update({ ...design, color: hex })} />
+          </div>
         </div>
       </section>
 
@@ -438,7 +441,7 @@ export function Editor(props: EditorProps) {
       <div aria-hidden style={{ position: "fixed", left: -20000, top: 0, pointerEvents: "none" }}>
         {design.slides.map((s, i) => (
           <div key={s.id} ref={(el) => void (exportRefs.current[i] = el)} style={{ width: TEMPLATES[s.template].width }}>
-            <SlideView slide={s} theme={design.theme} page={pageOf(design.slides, i)} />
+            <SlideView slide={s} theme={design.theme} color={design.color} page={pageOf(design.slides, i)} />
           </div>
         ))}
       </div>

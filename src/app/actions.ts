@@ -16,6 +16,7 @@ import { createDrafts, generateMonthlyReport, lastCompletedMonth, replan } from 
 import { isValidMonth, shiftMonth } from "@/lib/monthly/months";
 import { parseClosedDays, splitList, type StoreProfile, normalizeTone, styleChanged } from "@/lib/profile/types";
 import { analyzeToneSample } from "@/lib/profile/mimic";
+import { normalizeHex } from "@/lib/design/color";
 import type { ContentDraft } from "@/lib/monthly/types";
 
 export interface AddState {
@@ -151,6 +152,7 @@ export async function saveStoreProfileAction(form: FormData) {
     shootsPerMonth: [2, 4, 8].includes(shoots) ? shoots : 4,
     postsPerWeek: [2, 3, 5].includes(Number(form.get("postsPerWeek"))) ? Number(form.get("postsPerWeek")) : 3,
     theme: (["cream", "mono", "pastel"] as const).find((t) => t === form.get("theme")) ?? "cream",
+    color: normalizeHex(form.get("color")),
     bannedWords: splitList(String(form.get("bannedWords") ?? ""), 20),
     updatedAt: new Date().toISOString(),
   };

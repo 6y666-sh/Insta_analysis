@@ -5,8 +5,9 @@ import { extractHashtags } from "@/lib/analytics";
 import { CATEGORY_LABEL, type Category } from "@/lib/types";
 import { TONES, TONE_IDS, isMineTone, type StoreProfile } from "@/lib/profile/types";
 import { ToneMine } from "@/components/onboarding/ToneMine";
+import { ColorField } from "@/components/onboarding/ColorField";
+import { THEME_ACCENT } from "@/lib/design/color";
 import { saveStoreProfileAction } from "@/app/actions";
-import { THEMES, THEME_IDS } from "@/lib/design/templates";
 
 export const dynamic = "force-dynamic";
 
@@ -131,16 +132,16 @@ export default async function OnboardingPage() {
       <Step n={5} title="찍을 수 있는 것" desc="안 되는 장면이 들어간 공식은 빼고 만들어요.">
         <div className="grid grid-cols-2 gap-2">
           <Choice type="checkbox" name="video" checked={p.canShoot.video}>
-            짧은 영상(릴스)
+            릴스(영상)
           </Choice>
           <Choice type="checkbox" name="kitchen" checked={p.canShoot.kitchen}>
-            만드는 곳 (주방·시술대)
+            주방·시술대
           </Choice>
           <Choice type="checkbox" name="customers" checked={p.canShoot.customers}>
-            손님 (허락받고)
+            손님
           </Choice>
           <Choice type="checkbox" name="ownerFace" checked={p.canShoot.ownerFace}>
-            사장님 얼굴
+            사장님·알바
           </Choice>
         </div>
         <label className="mt-3 block text-xs text-neutral-500">
@@ -160,13 +161,8 @@ export default async function OnboardingPage() {
           </select>
         </label>
         <p className="mt-3 text-xs text-neutral-500">완성 이미지 기본 색</p>
-        <div className="mt-1 grid grid-cols-3 gap-2">
-          {THEME_IDS.map((t) => (
-            <Choice key={t} name="theme" value={t} checked={(p.theme ?? "cream") === t}>
-              {THEMES[t].label}
-            </Choice>
-          ))}
-        </div>
+        <input type="hidden" name="theme" value={p.theme ?? "cream"} />
+        <ColorField defaultColor={p.color ?? THEME_ACCENT[p.theme ?? "cream"]} storeName={p.storeName || "우리 가게"} />
       </Step>
 
       <Step n={6} title="쓰면 안 되는 말 (선택)" desc="캡션과 해시태그에서 빼 드려요. 쉼표로 나눠 주세요.">

@@ -55,6 +55,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           storeName,
           photoIds: [],
           theme: profile?.theme,
+          color: profile?.color,
           now,
         });
       return {
@@ -76,6 +77,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         done: !!design,
         ahead: !!plan.ahead,
         theme: view.theme,
+        color: view.color,
         slides: view.slides,
       };
     }),
