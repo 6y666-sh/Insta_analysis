@@ -8,6 +8,7 @@ import { MAX_COMPETITORS } from "@/lib/config";
 import { CATEGORY_LABEL } from "@/lib/types";
 import { AccountDetailView } from "@/components/AccountDetailView";
 import { AddAccountButton } from "@/components/AddAccountButton";
+import { agoText, refreshBenchmarks } from "@/lib/refresh";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,10 @@ export default async function BenchmarkDetailPage({ params }: { params: Promise<
   const { benchmarkId } = await params;
   const account = await requireAccount();
   const now = new Date();
-  const detail = await loadBenchmarkDetail(decodeURIComponent(benchmarkId), now);
+  const id = decodeURIComponent(benchmarkId);
+  const target = (await getStore().listBenchmarks()).find((b) => b.id === id);
+  if (target) await refreshBenchmarks(account, [target], now);
+  const detail = await loadBenchmarkDetail(id, now);
   if (!detail) notFound();
   const b = detail.benchmark;
   const store = getStore();
@@ -40,6 +44,7 @@ export default async function BenchmarkDetailPage({ params }: { params: Promise<
       me={{ posts: myPosts.slice(0, 100), snapshots: mySnapshots, followers: latestFollowers(mySnapshots) }}
       backHref={`/analysis?bc=${b.category}`}
       backLabel="계정 분석으로"
+      updatedText={`숫자 갱신: ${agoText(b.refreshedAt)} (1시간마다)`}
       extra={
         <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-3">
           <p className="text-xs text-amber-900">

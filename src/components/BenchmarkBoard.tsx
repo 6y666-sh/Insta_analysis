@@ -5,6 +5,7 @@ import { num } from "@/lib/format";
 import { CATEGORY_LABEL, CONTENT_TYPE_LABEL, type Category } from "@/lib/types";
 import { collectBenchmarksNowAction } from "@/app/actions";
 import { Card, Empty } from "./ui";
+import { agoText } from "@/lib/refresh";
 
 const CATEGORIES: Category[] = ["cafe", "nail", "beauty"];
 const short = (c: Category) => (c === "beauty" ? "뷰티" : CATEGORY_LABEL[c]);
@@ -74,7 +75,7 @@ export function BenchmarkBoard({
 
       {missing > 0 && (
         <div className="mb-3 flex items-center gap-2 rounded-xl bg-neutral-50 px-3 py-2 text-xs text-neutral-600">
-          <span className="flex-1">{missing}곳은 아직 숫자를 모으기 전이에요. 매일 새벽 3시에 모아요.</span>
+          <span className="flex-1">{missing}곳은 아직 숫자를 못 가져왔어요. 인스타그램 호출 한도 때문에 한 번에 20곳까지만 가져와요.</span>
           {canCollect && (
             <form action={collectBenchmarksNowAction}>
               <input type="hidden" name="category" value={category} />
@@ -118,7 +119,10 @@ export function BenchmarkBoard({
                     <Link href={`/analysis/b/${encodeURIComponent(r.benchmark.id)}`} className="block truncate font-medium text-blue-700 underline">
                       {r.benchmark.name ?? r.benchmark.username}
                     </Link>
-                    <div className="truncate text-[11px] text-neutral-500">@{r.benchmark.username}</div>
+                    <div className="truncate text-[11px] text-neutral-500">
+                      @{r.benchmark.username}
+                      {r.benchmark.refreshedAt ? ` · ${agoText(r.benchmark.refreshedAt)}` : ""}
+                    </div>
                   </td>
                   {r.analysis ? (
                     <>
@@ -146,7 +150,7 @@ export function BenchmarkBoard({
           </table>
         </div>
       )}
-      <p className="mt-2 text-[11px] text-neutral-500">👑 = 보이는 가게 중 가장 높은 값 · 파란 줄은 내 가게예요</p>
+      <p className="mt-2 text-[11px] text-neutral-500">👑 = 보이는 가게 중 가장 높은 값 · 파란 줄은 내 가게예요 · 숫자는 화면을 열 때 1시간마다 새로 가져와요</p>
     </Card>
   );
 }

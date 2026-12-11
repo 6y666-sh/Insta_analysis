@@ -39,6 +39,8 @@ export interface AccountDetailProps {
   backLabel: string;
   /** 머리 아래에 붙는 칸 (추천 가게의 소개·"분석할 계정에 넣기" 버튼 등) */
   extra?: ReactNode;
+  /** "숫자 갱신: 12분 전" */
+  updatedText?: string;
 }
 
 /** 계정 하나 상세 분석 화면 — 분석할 계정과 업종별 잘된 가게가 함께 씁니다 */
@@ -97,6 +99,7 @@ export function AccountDetailView(props: AccountDetailProps) {
         <>
           <p className="text-xs text-neutral-500">
             최근 게시물 {a.postsAnalyzed}개 분석 · {a.periodFrom && formatKstDateTime(a.periodFrom)} ~ {a.periodTo && formatKstDateTime(a.periodTo)}
+            {props.updatedText ? ` · ${props.updatedText}` : ""}
           </p>
 
           {points.length > 0 && (

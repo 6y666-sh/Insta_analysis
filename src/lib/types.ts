@@ -72,6 +72,8 @@ export interface Competitor {
   status: "active" | "unavailable";
   statusMessage: string | null;
   createdAt: string;
+  /** 마지막으로 인스타그램에서 숫자를 새로 가져온 시각 (없으면 null) */
+  refreshedAt?: string | null;
 }
 
 export interface Suggestion {
@@ -128,6 +130,8 @@ export interface Benchmark {
   note: string | null;
   status: "active" | "unavailable";
   statusMessage: string | null;
+  /** 마지막으로 인스타그램에서 숫자를 새로 가져온 시각 (없으면 null) */
+  refreshedAt?: string | null;
 }
 
 export interface StrategyItem {

@@ -270,6 +270,8 @@ export class MockStore implements Store {
     }
   }
   async saveCompetitorData(competitorId: string, date: string, profile: Profile, posts: Post[]) {
+    const row = db().competitors.get(competitorId);
+    if (row) row.refreshedAt = new Date().toISOString();
     const snaps = db().competitorSnapshots.get(competitorId) ?? new Map();
     snaps.set(date, { date, followersCount: profile.followersCount, mediaCount: profile.mediaCount });
     db().competitorSnapshots.set(competitorId, snaps);
@@ -308,6 +310,8 @@ export class MockStore implements Store {
     }
   }
   async saveBenchmarkData(benchmarkId: string, date: string, profile: Profile, posts: Post[]) {
+    const bm = db().benchmarks.get(benchmarkId);
+    if (bm) bm.refreshedAt = new Date().toISOString();
     const snaps = db().benchmarkSnapshots.get(benchmarkId) ?? new Map();
     snaps.set(date, { date, followersCount: profile.followersCount, mediaCount: profile.mediaCount });
     db().benchmarkSnapshots.set(benchmarkId, snaps);

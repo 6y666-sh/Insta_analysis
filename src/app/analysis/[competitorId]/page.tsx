@@ -3,13 +3,18 @@ import { requireAccount } from "@/lib/guard";
 import { loadCompetitorDetail } from "@/lib/data";
 import { colorFor } from "@/lib/colors";
 import { AccountDetailView } from "@/components/AccountDetailView";
+import { getStore } from "@/lib/store";
+import { agoText, refreshCompetitors } from "@/lib/refresh";
 
 export const dynamic = "force-dynamic";
 
 export default async function AccountDetailPage({ params }: { params: Promise<{ competitorId: string }> }) {
   const { competitorId } = await params;
   const account = await requireAccount();
-  const detail = await loadCompetitorDetail(account, decodeURIComponent(competitorId));
+  const id = decodeURIComponent(competitorId);
+  const mine = (await getStore().listCompetitors(account.id)).find((c) => c.id === id);
+  if (mine) await refreshCompetitors(account, [mine]);
+  const detail = await loadCompetitorDetail(account, id);
   if (!detail) notFound();
   const c = detail.competitor;
   return (
@@ -26,6 +31,7 @@ export default async function AccountDetailPage({ params }: { params: Promise<{ 
       competitorId={c.id}
       backHref="/analysis"
       backLabel="계정 분석으로"
+      updatedText={`숫자 갱신: ${agoText(c.refreshedAt)} (1시간마다)`}
     />
   );
 }

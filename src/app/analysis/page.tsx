@@ -16,6 +16,8 @@ import { BenchmarkBoard } from "@/components/BenchmarkBoard";
 import { loadBoard, parseBand } from "@/lib/benchmarks/board";
 import { isMockMode } from "@/lib/config";
 import type { Category } from "@/lib/types";
+import { getStore } from "@/lib/store";
+import { agoText, refreshBenchmarks, refreshCompetitors } from "@/lib/refresh";
 
 export const dynamic = "force-dynamic";
 /** "지금 모으기"가 추천 가게 10여 곳을 한 번에 불러오므로 넉넉히 */
@@ -26,6 +28,10 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const boardCategory: Category = (["cafe", "nail", "beauty"] as const).find((c) => c === sp.bc) ?? account.category;
   const band = parseBand(sp.band);
+  // 1시간 지난 가게는 지금 새로 가져와서 보여 줌 (실패하면 저장된 값)
+  const store = getStore();
+  const [myCompetitors, boardBenchmarks] = await Promise.all([store.listCompetitors(account.id), store.listBenchmarks(boardCategory)]);
+  await Promise.all([refreshCompetitors(account, myCompetitors), refreshBenchmarks(account, boardBenchmarks)]);
   const [data, boardRows] = await Promise.all([loadAccountData(account, 30), loadBoard(account, boardCategory)]);
   const myAnalysis = analyzeAccount({ posts: data.me.posts, snapshots: data.me.snapshots, followers: data.me.followers, now: new Date() });
   const board = (
@@ -114,6 +120,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
     { title: "평균 댓글", value: (a) => a.avgComments, text: (a) => (a.avgComments === null ? "-" : `${Math.round(a.avgComments).toLocaleString("ko-KR")}개`) },
     { title: "릴스 평균 조회", value: (a) => a.avgReelViews, text: (a) => (a.avgReelViews === null ? "-" : `${Math.round(a.avgReelViews).toLocaleString("ko-KR")}회`) },
   ];
+  const oldestRefresh = data.competitors.map((c) => c.competitor.refreshedAt ?? null).sort((a, b) => (a ?? "").localeCompare(b ?? ""))[0] ?? null;
   const bestOf = columns.map((col) => {
     const vals = compareRows.map((r) => col.value(r.a)).filter((v): v is number => v !== null);
     return vals.length >= 2 ? Math.max(...vals) : null;
@@ -137,7 +144,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
     <div className="space-y-4">
       <PageTitle title="계정 분석" desc="최근 30일 · 넣은 계정이 공개한 지표 기준" />
 
-      <Card title="한 표로 비교" subtitle="계정 이름을 누르면 자세한 분석이 열려요 · 👑 = 가장 높은 값" action={<Link href="/settings" className="shrink-0 text-xs text-blue-700">계정 넣기·빼기</Link>}>
+      <Card title="한 표로 비교" subtitle={`계정 이름을 누르면 자세한 분석이 열려요 · 👑 = 가장 높은 값 · 숫자는 화면을 열 때 1시간마다 새로 가져와요 (마지막 ${agoText(oldestRefresh)})`} action={<Link href="/settings" className="shrink-0 text-xs text-blue-700">계정 넣기·빼기</Link>}>
         <div className="-mx-4 overflow-x-auto px-4">
           <table className="min-w-[640px] text-sm">
             <thead>
