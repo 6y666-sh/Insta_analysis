@@ -5,7 +5,7 @@ import { ColorPicker } from "@/components/design/ColorPicker";
 import { colorVars } from "@/lib/design/color";
 
 /** 가게 정보: 완성 이미지 기본 색 (왼쪽 예시 + 오른쪽 색 팔레트) */
-export function ColorField({ defaultColor, storeName }: { defaultColor: string; storeName: string }) {
+export function ColorField({ defaultColor, storeName, photo }: { defaultColor: string; storeName: string; photo?: string | null }) {
   const [color, setColor] = useState(defaultColor);
   const vars = colorVars(color) ?? {};
   return (
@@ -20,9 +20,14 @@ export function ColorField({ defaultColor, storeName }: { defaultColor: string; 
             새로 나왔어요
           </p>
         </div>
-        <div className="absolute inset-x-[8%] bottom-[8%] top-[52%] grid place-items-center rounded-md text-[11px] font-bold" style={{ background: vars["--soft"], color: vars["--ink"] }}>
-          사진 자리
-        </div>
+        {photo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={photo} alt="예시 사진" className="absolute inset-x-0 bottom-0 h-[56%] w-full object-cover" />
+        ) : (
+          <div className="absolute inset-x-[8%] bottom-[8%] top-[52%] grid place-items-center rounded-md text-[11px] font-bold" style={{ background: vars["--soft"], color: vars["--ink"] }}>
+            사진 자리
+          </div>
+        )}
       </div>
       <div className="min-w-0 flex-1">
         <ColorPicker value={color} onChange={setColor} />

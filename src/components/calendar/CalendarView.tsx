@@ -28,6 +28,8 @@ export interface CalendarItem {
   shotList: string[];
   reelScript: { time: string; scene: string; subtitle: string }[] | null;
   done: boolean;
+  /** 미리보기에 예시 사진을 넣었는지 */
+  sample?: boolean;
   ahead: boolean;
   theme: ThemeId;
   color?: string;
@@ -86,7 +88,7 @@ export function CalendarView({ month, prevMonth, nextMonth, today, grid, closed,
       alive = false;
     };
   }, [local, ids]);
-  const items = serverItems.map((it) => (mine[it.id] ? { ...it, done: true, theme: mine[it.id].theme, color: mine[it.id].color, slides: mine[it.id].slides } : it));
+  const items = serverItems.map((it) => (mine[it.id] ? { ...it, done: true, sample: false, theme: mine[it.id].theme, color: mine[it.id].color, slides: mine[it.id].slides } : it));
   const byDate = new Map(items.map((it) => [it.date, it]));
   const closedSet = new Set(closed);
   const inMonth = items.filter((it) => it.date.startsWith(month));
@@ -261,6 +263,8 @@ function Detail({ item: it, today, onMove, copy }: { item: CalendarItem; today: 
         {SLOT[it.slot]}
       </p>
 
+      <div className="relative">
+      {it.sample && <span className="pointer-events-none absolute bottom-5 left-3 z-10 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-bold text-white">예시 사진</span>}
       <div className="-mx-1 mt-3 flex snap-x gap-2 overflow-x-auto px-1 pb-2">
         {it.slides.map((s, i) => (
           <div key={s.id} className={`shrink-0 snap-start overflow-hidden rounded-xl shadow ${s.template === "D1" ? "w-[46%]" : many ? "w-[62%]" : "w-[70%]"}`}>
@@ -268,9 +272,10 @@ function Detail({ item: it, today, onMove, copy }: { item: CalendarItem; today: 
           </div>
         ))}
       </div>
+      </div>
       <p className="text-center text-[11.5px] text-neutral-500">
         {many ? `옆으로 넘겨 보세요 · ${it.slides.length}장` : ""}
-        {!it.done && it.photosNeeded > 0 ? `${many ? " · " : ""}빈 칸은 사진을 올리면 채워져요` : ""}
+        {!it.done && it.photosNeeded > 0 ? `${many ? " · " : ""}${it.sample ? "예시 사진이에요. 내 사진을 올리면 바뀌어요" : "빈 칸은 사진을 올리면 채워져요"}` : ""}
       </p>
 
       <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm leading-relaxed text-neutral-800">💡 {it.reason}</p>

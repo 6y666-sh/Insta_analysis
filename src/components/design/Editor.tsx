@@ -7,7 +7,8 @@ import { TEMPLATES, type TemplateId } from "@/lib/design/templates";
 import { THEME_ACCENT } from "@/lib/design/color";
 import { ColorPicker } from "./ColorPicker";
 import { blanksOf, switchTemplate, type Design, type PhotoPlacement, type Slide } from "@/lib/design/model";
-import { buildDesignAction, reviseSlideAction, saveDesignAction } from "@/app/create/actions";
+import { buildDesignAction, buildSampleDesignAction, reviseSlideAction, saveDesignAction } from "@/app/create/actions";
+import { isSamplePhoto } from "@/lib/samples";
 import { loadLocalDesignWithPhotos, loadLocalPhotos, photoSrc, saveLocalDesign, saveLocalPhoto } from "@/lib/design/local";
 
 export interface EditorProps {
@@ -61,6 +62,7 @@ export function Editor(props: EditorProps) {
   const [saved, setSaved] = useState<"saved" | "saving" | "idle">("idle");
   const [ask, setAsk] = useState("");
   const [copied, setCopied] = useState(false);
+  const [sampleOk, setSampleOk] = useState(false);
   const [, startTransition] = useTransition();
   const exportRefs = useRef<(HTMLDivElement | null)[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -130,6 +132,21 @@ export function Editor(props: EditorProps) {
     }
   }
 
+  function makeWithSamples() {
+    setBusy("예시 사진으로 만드는 중…");
+    setError(null);
+    startTransition(async () => {
+      const r = await buildSampleDesignAction(props.recId);
+      setBusy(null);
+      if (r.error || !r.design) return setError(r.error ?? "만들지 못했어요.");
+      if (local) saveLocalDesign(r.design);
+      setPool((p) => [...new Set([...p, ...r.design!.photoIds])]);
+      setDesign(r.design);
+      setSel(0);
+      setSaved("saved");
+    });
+  }
+
   function make() {
     setBusy("완성본 만드는 중…");
     startTransition(async () => {
@@ -156,6 +173,12 @@ export function Editor(props: EditorProps) {
 
   async function savePng(indexes: number[]) {
     if (!design) return;
+    // 예시 사진은 실제 우리 가게 메뉴가 아니라서, 실제 모드에서는 한 번 알려 드려요 (한 번 더 누르면 저장)
+    const usesSample = indexes.some((i) => design.slides[i]?.photos.some((p) => p && isSamplePhoto(p.photoId)));
+    if (!local && usesSample && !sampleOk) {
+      setSampleOk(true);
+      return setError("예시 사진이 들어 있어요. 실제 가게 사진이 아니니 내 사진으로 바꿔 주세요. 그래도 저장하려면 한 번 더 눌러 주세요.");
+    }
     setBusy("이미지 만드는 중…");
     try {
       const files: File[] = [];
@@ -231,6 +254,11 @@ export function Editor(props: EditorProps) {
           <button onClick={make} disabled={!!busy} className="mt-4 w-full rounded-xl bg-blue-600 py-3 text-base font-bold text-white disabled:opacity-60">
             {busy ?? (pool.length || !props.photosNeeded ? "② 이 사진으로 완성본 만들기" : "사진 없이 먼저 만들어 보기")}
           </button>
+          {props.photosNeeded > 0 && !pool.length && (
+            <button onClick={makeWithSamples} disabled={!!busy} className="mt-2 w-full rounded-xl border border-neutral-300 py-3 text-sm font-bold text-neutral-800 disabled:opacity-60">
+              예시 사진으로 먼저 만들어 보기
+            </button>
+          )}
           {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
         </section>
       </div>
@@ -250,9 +278,16 @@ export function Editor(props: EditorProps) {
     setSel(j);
   };
 
+  const hasSample = design.slides.some((x) => x.photos.some((p) => p && isSamplePhoto(p.photoId)));
+
   return (
     <div className="space-y-4">
       {fileInput}
+      {hasSample && (
+        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+          예시 사진으로 만든 완성본이에요. 아래 <b>사진</b>에서 <b>＋ 새 사진</b>을 눌러 내 사진으로 바꿔 주세요.
+        </p>
+      )}
       <div className="flex items-center justify-between text-xs text-neutral-500">
         <span>{saved === "saving" ? "저장 중…" : saved === "saved" ? "자동 저장됨 ✓" : ""}</span>
         <button

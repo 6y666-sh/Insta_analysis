@@ -10,6 +10,8 @@ import { HEX_RE } from "@/lib/design/color";
 import { findWeeklyRec, moveWeeklyRec, swapWeeklyRec, type MoveResult } from "@/lib/weekly";
 import { isMockMode } from "@/lib/config";
 import { isLocalPhoto } from "@/lib/design/model";
+import { isSamplePhoto, pickSamplePhotos } from "@/lib/samples";
+import { KINDS } from "@/lib/kinds";
 import type { Account } from "@/lib/types";
 
 function findRec(account: Account, recId: string) {
@@ -48,7 +50,7 @@ export async function buildDesignAction(recId: string, photoIds: string[]): Prom
   const profile = await store.getStoreProfile(account.id);
   const input = await store.getMonthlyInput(account.id, found.plan.weekStart.slice(0, 7));
   // 내가 올린 사진만 씁니다 (체험 모드는 휴대폰 브라우저에만 있는 사진 번호도 그대로)
-  const mine = (await Promise.all(photoIds.slice(0, 12).map(async (id) => ((isMockMode() && isLocalPhoto(String(id))) || (await store.getPhoto(account.id, String(id))) ? String(id) : null)))).filter((x): x is string => !!x);
+  const mine = (await Promise.all(photoIds.slice(0, 12).map(async (id) => ((isMockMode() && isLocalPhoto(String(id))) || isSamplePhoto(String(id)) || (await store.getPhoto(account.id, String(id))) ? String(id) : null)))).filter((x): x is string => !!x);
   const design = buildDesign({
     recId,
     kindId: found.rec.kindId,
@@ -85,7 +87,7 @@ export async function saveDesignAction(design: Design): Promise<{ ok: boolean; e
   const prev = await getStore().getDesign(account.id, design.recId);
   // 사진은 내가 올린 것만 (다른 사람 사진 번호를 넣어도 화면에 안 나오지만, 저장도 막아요)
   const allowed = new Set([...(prev?.photoIds ?? []), ...design.photoIds]);
-  for (const id of design.photoIds) if (!prev?.photoIds.includes(id) && !(await getStore().getPhoto(account.id, id))) allowed.delete(id);
+  for (const id of design.photoIds) if (!prev?.photoIds.includes(id) && !isSamplePhoto(id) && !(isMockMode() && isLocalPhoto(id)) && !(await getStore().getPhoto(account.id, id))) allowed.delete(id);
   const slides = design.slides.map((s) => ({ ...s, photos: s.photos.map((p) => (p && allowed.has(p.photoId) ? p : null)) }));
   await getStore().saveDesign(account.id, { ...design, slides, photoIds: [...allowed], kindId: found.rec.kindId, original: prev?.original ?? design.original, createdAt: prev?.createdAt ?? design.createdAt, updatedAt: new Date().toISOString() });
   return { ok: true };
@@ -99,4 +101,16 @@ export async function reviseSlideAction(recId: string, template: string, texts: 
   if (!(await findRec(account, recId))) return { texts: null, error: "추천을 찾지 못했어요." };
   const profile = await getStore().getStoreProfile(account.id);
   return { texts: await reviseTexts(template as keyof typeof TEMPLATES, texts, instruction, profile), error: null };
+}
+
+/** "예시 사진으로 먼저 만들어 보기": 메뉴·종류에 맞는 예시 사진으로 완성본 만들기 */
+export async function buildSampleDesignAction(recId: string): Promise<{ design: Design | null; error: string | null }> {
+  const account = await getCurrentAccount();
+  if (!account) return { design: null, error: "다시 로그인해 주세요." };
+  const found = await findRec(account, recId);
+  if (!found) return { design: null, error: "추천을 찾지 못했어요." };
+  const k = KINDS[found.rec.kindId];
+  const ids = pickSamplePhotos(account.category, found.rec.kindId, found.rec.menu ?? found.rec.input, Math.max(1, k.photos));
+  if (!ids.length) return { design: null, error: "이 업종에 맞는 예시 사진이 아직 없어요. 내 사진을 올려 주세요." };
+  return buildDesignAction(recId, ids);
 }

@@ -7,6 +7,7 @@ import { buildDesign } from "@/lib/design";
 import { addDays, kstDate } from "@/lib/dates";
 import { CalendarView, type CalendarItem } from "@/components/calendar/CalendarView";
 import { isMockMode } from "@/lib/config";
+import { pickSamplePhotos } from "@/lib/samples";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     recs.map(async ({ r, plan }, i) => {
       const k = KINDS[r.kindId];
       const design = designs[i];
-      // 아직 안 만든 게시물은 사진 자리만 빈 미리보기로
+      // 아직 안 만든 게시물은 메뉴·종류에 맞는 예시 사진으로 미리보기 ("예시 사진" 표시)
+      const samples = design ? [] : pickSamplePhotos(account.category, r.kindId, r.menu ?? r.input, k.photos);
       const view =
         design ??
         buildDesign({
@@ -53,7 +55,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           profile,
           input: await store.getMonthlyInput(account.id, r.date.slice(0, 7)),
           storeName,
-          photoIds: [],
+          photoIds: samples,
           theme: profile?.theme,
           color: profile?.color,
           now,
@@ -75,6 +77,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         shotList: r.draft?.shotList ?? [],
         reelScript: r.draft?.reelScript ?? null,
         done: !!design,
+        sample: samples.length > 0,
         ahead: !!plan.ahead,
         theme: view.theme,
         color: view.color,
