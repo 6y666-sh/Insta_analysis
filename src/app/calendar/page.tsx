@@ -6,6 +6,7 @@ import { KINDS } from "@/lib/kinds";
 import { buildDesign } from "@/lib/design";
 import { addDays, kstDate } from "@/lib/dates";
 import { CalendarView, type CalendarItem } from "@/components/calendar/CalendarView";
+import { isMockMode } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +55,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           storeName,
           photoIds: [],
           theme: profile?.theme,
+          color: profile?.color,
           now,
         });
       return {
@@ -75,6 +77,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         done: !!design,
         ahead: !!plan.ahead,
         theme: view.theme,
+        color: view.color,
         slides: view.slides,
       };
     }),
@@ -102,6 +105,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         items={items}
         initialSel={sel ?? (today.startsWith(month) ? today : null)}
         aheadUntil={addDays(aheadUntil, 6)}
+        local={isMockMode()}
       />
       <div className="flex justify-between text-sm">
         <Link href="/week" className="text-blue-700">

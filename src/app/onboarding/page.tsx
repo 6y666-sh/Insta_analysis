@@ -3,9 +3,11 @@ import { getStore } from "@/lib/store";
 import { loadAccountData } from "@/lib/data";
 import { extractHashtags } from "@/lib/analytics";
 import { CATEGORY_LABEL, type Category } from "@/lib/types";
-import { TONES, TONE_IDS, type StoreProfile } from "@/lib/profile/types";
+import { TONES, TONE_IDS, isMineTone, type StoreProfile } from "@/lib/profile/types";
+import { ToneMine } from "@/components/onboarding/ToneMine";
+import { ColorField } from "@/components/onboarding/ColorField";
+import { THEME_ACCENT } from "@/lib/design/color";
 import { saveStoreProfileAction } from "@/app/actions";
-import { THEMES, THEME_IDS } from "@/lib/design/templates";
 
 export const dynamic = "force-dynamic";
 
@@ -110,17 +112,13 @@ export default async function OnboardingPage() {
       <Step n={4} title="말투" desc="우리 가게와 가장 비슷한 말투를 골라 주세요. 캡션·릴스 자막이 이 말투로 써져요.">
         <div className="grid gap-2 sm:grid-cols-2">
           {TONE_IDS.map((t) => (
-            <Choice key={t} name="tone" value={t} checked={p.tone === t}>
+            <Choice key={t} name="tone" value={t} checked={!isMineTone(p) && p.tone === t}>
               <span className="font-semibold">{TONES[t].label}</span>
               <span className="mt-0.5 block text-neutral-600">“{TONES[t].samples[account.category]}”</span>
             </Choice>
           ))}
+          <ToneMine checked={isMineTone(p)} defaultSample={p.toneSample ?? ""} />
         </div>
-        <details className="mt-2 rounded-xl border border-neutral-200 p-3" open={!!p.toneSample}>
-          <summary className="cursor-pointer text-sm font-semibold text-neutral-900">맞는 말투가 없나요? 내 평소 글 붙여넣기 (선택)</summary>
-          <p className="mt-1 text-xs text-neutral-500">예전에 올린 게시물 글 1~2개를 넣어 주시면 AI가 문장 길이·끝맺음·이모지 쓰는 습관을 따라 써요. 위에서 고른 말투보다 이 글을 먼저 따라요.</p>
-          <textarea name="toneSample" defaultValue={p.toneSample ?? ""} rows={4} maxLength={600} placeholder="예: 오늘도 문 열었어요 ☕ 비 오는 날엔 따뜻한 라떼 어떠세요?" className={`${input} mt-2`} />
-        </details>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <Choice name="emoji" value="many" checked={p.emoji === "many"}>
             이모지 적당히 ✨
@@ -134,16 +132,16 @@ export default async function OnboardingPage() {
       <Step n={5} title="찍을 수 있는 것" desc="안 되는 장면이 들어간 공식은 빼고 만들어요.">
         <div className="grid grid-cols-2 gap-2">
           <Choice type="checkbox" name="video" checked={p.canShoot.video}>
-            짧은 영상(릴스)
+            릴스(영상)
           </Choice>
           <Choice type="checkbox" name="kitchen" checked={p.canShoot.kitchen}>
-            만드는 곳 (주방·시술대)
+            주방·시술대
           </Choice>
           <Choice type="checkbox" name="customers" checked={p.canShoot.customers}>
-            손님 (허락받고)
+            손님
           </Choice>
           <Choice type="checkbox" name="ownerFace" checked={p.canShoot.ownerFace}>
-            사장님 얼굴
+            사장님·알바
           </Choice>
         </div>
         <label className="mt-3 block text-xs text-neutral-500">
@@ -163,13 +161,8 @@ export default async function OnboardingPage() {
           </select>
         </label>
         <p className="mt-3 text-xs text-neutral-500">완성 이미지 기본 색</p>
-        <div className="mt-1 grid grid-cols-3 gap-2">
-          {THEME_IDS.map((t) => (
-            <Choice key={t} name="theme" value={t} checked={(p.theme ?? "cream") === t}>
-              {THEMES[t].label}
-            </Choice>
-          ))}
-        </div>
+        <input type="hidden" name="theme" value={p.theme ?? "cream"} />
+        <ColorField defaultColor={p.color ?? THEME_ACCENT[p.theme ?? "cream"]} storeName={p.storeName || "우리 가게"} />
       </Step>
 
       <Step n={6} title="쓰면 안 되는 말 (선택)" desc="캡션과 해시태그에서 빼 드려요. 쉼표로 나눠 주세요.">

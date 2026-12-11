@@ -14,7 +14,9 @@ export interface StoreProfile {
   menus: MenuItem[];
   /** 캡션 말투 (TONES 중 하나) */
   tone: ToneId;
-  /** 사장님이 붙여 넣은 평소 글 (있으면 AI가 이 말투를 따라 써요) */
+  /** mine: "내 말투 따라 하기" (평소 글을 따라 씀, tone은 끝맺음이 가장 가까운 기본 말투) */
+  toneMode?: "preset" | "mine";
+  /** 사장님이 붙여 넣은 평소 글 ("내 말투 따라 하기"일 때 이 말투를 따라 써요) */
   toneSample?: string;
   emoji: "many" | "few";
   canShoot: {
@@ -29,6 +31,8 @@ export interface StoreProfile {
   postsPerWeek?: number;
   /** 완성본 기본 색 */
   theme?: "cream" | "mono" | "pastel";
+  /** 완성본 기본 색 (색 팔레트에서 고른 #RRGGBB). 있으면 theme보다 먼저 */
+  color?: string;
   /** 캡션에 쓰면 안 되는 말 */
   bannedWords: string[];
   updatedAt: string;
@@ -137,7 +141,7 @@ export function normalizeProfile(p: StoreProfile): StoreProfile {
 /** 말투·이모지·금지어처럼 캡션 글투를 바꾸는 값이 달라졌는지 */
 export function styleChanged(a: StoreProfile | null, b: StoreProfile): boolean {
   if (!a) return false;
-  const key = (p: StoreProfile) => JSON.stringify([normalizeTone(p.tone), p.toneSample ?? "", p.emoji, p.bannedWords]);
+  const key = (p: StoreProfile) => JSON.stringify([normalizeTone(p.tone), p.toneMode ?? "preset", p.toneSample ?? "", p.emoji, p.bannedWords]);
   return key(a) !== key(b);
 }
 
@@ -159,4 +163,14 @@ export function parseClosedDays(raw: string): number[] {
     .map((s) => Number((s.match(/(\d{1,2})\s*일?$/) ?? [])[1]))
     .filter((d) => Number.isInteger(d) && d >= 1 && d <= 31);
   return [...new Set(days)].sort((a, b) => a - b);
+}
+
+/** "내 말투 따라 하기"를 골랐고 붙여 넣은 글이 있으면 그 글 */
+export function mimicSampleOf(p: StoreProfile | null | undefined): string | null {
+  return isMineTone(p) && p?.toneSample?.trim() ? p.toneSample : null;
+}
+
+/** 예전 가게 정보(말투 방식 없음)에 평소 글이 있으면, 그 글을 먼저 따랐으니 "내 말투 따라 하기"로 봐요 */
+export function isMineTone(p: StoreProfile | null | undefined): boolean {
+  return p?.toneMode === "mine" || (p?.toneMode === undefined && !!p?.toneSample?.trim());
 }

@@ -6,15 +6,14 @@ import { getStore } from "@/lib/store";
 import { buildDesign, type Design } from "@/lib/design";
 import { reviseTexts } from "@/lib/design/revise";
 import { TEMPLATES, THEME_IDS } from "@/lib/design/templates";
-import { moveWeeklyRec, swapWeeklyRec, type MoveResult } from "@/lib/weekly";
+import { HEX_RE } from "@/lib/design/color";
+import { findWeeklyRec, moveWeeklyRec, swapWeeklyRec, type MoveResult } from "@/lib/weekly";
+import { isMockMode } from "@/lib/config";
+import { isLocalPhoto } from "@/lib/design/model";
 import type { Account } from "@/lib/types";
 
-async function findRec(account: Account, recId: string) {
-  const weekStart = recId.slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStart)) return null;
-  const plan = await getStore().getWeeklyPlan(account.id, weekStart);
-  const rec = plan?.recs.find((r) => r.id === recId);
-  return rec ? { plan: plan!, rec } : null;
+function findRec(account: Account, recId: string) {
+  return findWeeklyRec(account, String(recId));
 }
 
 /** "다른 걸로 바꾸기" */
@@ -48,8 +47,8 @@ export async function buildDesignAction(recId: string, photoIds: string[]): Prom
   const store = getStore();
   const profile = await store.getStoreProfile(account.id);
   const input = await store.getMonthlyInput(account.id, found.plan.weekStart.slice(0, 7));
-  // 내가 올린 사진만 씁니다
-  const mine = (await Promise.all(photoIds.slice(0, 12).map(async (id) => ((await store.getPhoto(account.id, id)) ? id : null)))).filter((x): x is string => !!x);
+  // 내가 올린 사진만 씁니다 (체험 모드는 휴대폰 브라우저에만 있는 사진 번호도 그대로)
+  const mine = (await Promise.all(photoIds.slice(0, 12).map(async (id) => ((isMockMode() && isLocalPhoto(String(id))) || (await store.getPhoto(account.id, String(id))) ? String(id) : null)))).filter((x): x is string => !!x);
   const design = buildDesign({
     recId,
     kindId: found.rec.kindId,
@@ -60,6 +59,7 @@ export async function buildDesignAction(recId: string, photoIds: string[]): Prom
     storeName: profile?.storeName || account.name || account.username,
     photoIds: mine,
     theme: profile?.theme,
+    color: profile?.color,
   });
   await store.saveDesign(account.id, design);
   revalidatePath(`/create/${recId}`);
@@ -76,6 +76,7 @@ export async function saveDesignAction(design: Design): Promise<{ ok: boolean; e
   if (!found) return { ok: false, error: "추천을 찾지 못했어요." };
   const valid =
     THEME_IDS.includes(design.theme) &&
+    (design.color === undefined || HEX_RE.test(String(design.color))) &&
     Array.isArray(design.slides) &&
     design.slides.length > 0 &&
     design.slides.length <= 12 &&

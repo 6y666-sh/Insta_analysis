@@ -1,6 +1,10 @@
 import { TEMPLATES, type TemplateId, type ThemeId } from "./templates";
 import type { KindId } from "../kinds";
 
+/** 체험 모드에서 휴대폰 브라우저에만 저장한 사진 번호 (서버에는 없음) */
+export const LOCAL_PHOTO_PREFIX = "local-";
+export const isLocalPhoto = (id: string) => id.startsWith(LOCAL_PHOTO_PREFIX) && /^local-[a-z0-9-]{8,64}$/.test(id);
+
 /** 사진 한 장의 자리: 보이는 위치(%)와 확대 배율 */
 export interface PhotoPlacement {
   photoId: string;
@@ -23,6 +27,8 @@ export interface Design {
   recId: string;
   kindId: KindId;
   theme: ThemeId;
+  /** 사장님이 고른 색 (#RRGGBB). 없으면 기본 색(theme) */
+  color?: string;
   slides: Slide[];
   /** 이 게시물에 올린 사진들 (사진 바꾸기용) */
   photoIds: string[];

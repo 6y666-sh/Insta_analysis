@@ -175,7 +175,7 @@ export default async function MonthlyReportPage({ params, searchParams }: { para
         </div>
         <div className="mt-4 grid grid-cols-3 gap-2">
           <Kpi label="릴스" value={`${typeCount(d.plan, "reels")}개`} change={<span className="text-neutral-500">새 손님 모으기</span>} />
-          <Kpi label="넘겨 보는 사진" value={`${typeCount(d.plan, "carousel")}개`} change={<span className="text-neutral-500">저장 늘리기</span>} />
+          <Kpi label="카드뉴스" value={`${typeCount(d.plan, "carousel")}개`} change={<span className="text-neutral-500">저장 늘리기</span>} />
           <Kpi label="사진 1장" value={`${typeCount(d.plan, "photo")}개`} change={<span className="text-neutral-500">댓글 늘리기</span>} />
         </div>
         {saved === "profile" && <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">가게 정보를 저장하고 게시물 계획을 우리 가게에 맞게 다시 짰어요.</p>}

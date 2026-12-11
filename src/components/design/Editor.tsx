@@ -3,9 +3,12 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toBlob } from "html-to-image";
 import { SlideView } from "./SlideView";
-import { TEMPLATES, THEMES, THEME_IDS, type TemplateId, type ThemeId } from "@/lib/design/templates";
+import { TEMPLATES, type TemplateId } from "@/lib/design/templates";
+import { THEME_ACCENT } from "@/lib/design/color";
+import { ColorPicker } from "./ColorPicker";
 import { blanksOf, switchTemplate, type Design, type PhotoPlacement, type Slide } from "@/lib/design/model";
 import { buildDesignAction, reviseSlideAction, saveDesignAction } from "@/app/create/actions";
+import { loadLocalDesignWithPhotos, loadLocalPhotos, photoSrc, saveLocalDesign, saveLocalPhoto } from "@/lib/design/local";
 
 export interface EditorProps {
   recId: string;
@@ -17,6 +20,8 @@ export interface EditorProps {
   hashtags: string[];
   reelScript: { time: string; scene: string; subtitle: string }[] | null;
   initial: Design | null;
+  /** 체험 모드: 사진·완성본을 휴대폰 브라우저에 저장 */
+  local?: boolean;
 }
 
 /** 휴대폰 사진을 긴 쪽 1600px JPEG로 줄여서 올려요 (용량·속도) */
@@ -34,7 +39,8 @@ async function shrink(file: File): Promise<Blob> {
   }
 }
 
-async function upload(file: File): Promise<string> {
+async function upload(file: File, local: boolean): Promise<string> {
+  if (local) return saveLocalPhoto(await shrink(file));
   const fd = new FormData();
   fd.append("file", new File([await shrink(file)], "photo.jpg", { type: "image/jpeg" }));
   const res = await fetch("/api/photos", { method: "POST", body: fd });
@@ -60,6 +66,28 @@ export function Editor(props: EditorProps) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const swapPhotoAt = useRef<number | null>(null);
+  const local = !!props.local;
+  const [ready, setReady] = useState(!local);
+
+  // 체험 모드: 이 휴대폰에 저장해 둔 완성본·사진 불러오기
+  useEffect(() => {
+    if (!local) return;
+    let alive = true;
+    (async () => {
+      const mine = await loadLocalDesignWithPhotos(props.recId);
+      const d = mine ?? props.initial;
+      if (d) await loadLocalPhotos(d.photoIds);
+      if (!alive) return;
+      if (d) {
+        setDesign(d);
+        setPool(d.photoIds);
+      }
+      setReady(true);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [local, props.recId, props.initial]);
 
   // 고칠 때마다 0.8초 뒤 자동 저장
   const update = useCallback((next: Design) => {
@@ -67,11 +95,15 @@ export function Editor(props: EditorProps) {
     setSaved("saving");
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(async () => {
+      if (local) {
+        saveLocalDesign(next);
+        return setSaved("saved");
+      }
       const r = await saveDesignAction(next);
       setSaved(r.ok ? "saved" : "idle");
       if (!r.ok) setError(r.error ?? "저장하지 못했어요.");
     }, 800);
-  }, []);
+  }, [local]);
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
 
   const setSlide = (i: number, fn: (s: Slide) => Slide) => design && update({ ...design, slides: design.slides.map((s, j) => (j === i ? fn(s) : s)) });
@@ -82,7 +114,7 @@ export function Editor(props: EditorProps) {
     setBusy(`사진 ${files.length}장 올리는 중…`);
     try {
       const ids: string[] = [];
-      for (const f of Array.from(files).slice(0, 10)) ids.push(await upload(f));
+      for (const f of Array.from(files).slice(0, 10)) ids.push(await upload(f, local));
       setPool((p) => [...p, ...ids]);
       // 편집 중에 "사진 바꾸기"로 올린 사진은 그 자리에 바로 넣어요
       if (design && swapPhotoAt.current !== null) {
@@ -104,6 +136,7 @@ export function Editor(props: EditorProps) {
       const r = await buildDesignAction(props.recId, pool);
       setBusy(null);
       if (r.error || !r.design) return setError(r.error ?? "만들지 못했어요.");
+      if (local) saveLocalDesign(r.design);
       setDesign(r.design);
       setSel(0);
       setSaved("saved");
@@ -167,6 +200,8 @@ export function Editor(props: EditorProps) {
 
   const fileInput = <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => (addPhotos(e.target.files), (e.target.value = ""))} />;
 
+  if (!ready) return <p className="py-10 text-center text-sm text-neutral-500">불러오는 중…</p>;
+
   // 1단계: 사진 올리기
   if (!design) {
     return (
@@ -185,7 +220,7 @@ export function Editor(props: EditorProps) {
               <div className="mt-3 grid grid-cols-4 gap-2">
                 {pool.map((id) => (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img key={id} src={`/api/photos/${id}`} alt="" className="aspect-square w-full rounded-lg object-cover" />
+                  <img key={id} src={photoSrc(id)} alt="" className="aspect-square w-full rounded-lg object-cover" />
                 ))}
                 <button onClick={() => fileRef.current?.click()} className="grid aspect-square place-items-center rounded-lg border-2 border-dashed border-neutral-300 text-sm text-neutral-500">
                   ＋ 사진
@@ -234,7 +269,7 @@ export function Editor(props: EditorProps) {
       <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2">
         {design.slides.map((s, i) => (
           <div key={s.id} role="button" tabIndex={0} onClick={() => setSel(i)} onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && setSel(i)} className={`w-[72%] max-w-[300px] shrink-0 snap-center rounded-md text-left ${i === sel ? "ring-2 ring-blue-600 ring-offset-2" : "cursor-pointer opacity-80"}`}>
-            <SlideView slide={s} theme={design.theme} page={pageOf(design.slides, i)} editable={i === sel} onText={(k, v) => setSlide(i, (x) => ({ ...x, texts: { ...x.texts, [k]: v } }))} onPhoto={i === sel ? onPhoto : undefined} />
+            <SlideView slide={s} theme={design.theme} color={design.color} page={pageOf(design.slides, i)} editable={i === sel} onText={(k, v) => setSlide(i, (x) => ({ ...x, texts: { ...x.texts, [k]: v } }))} onPhoto={i === sel ? onPhoto : undefined} />
             <span className="mt-1 block text-center text-xs text-neutral-500">
               {i + 1}장 · {TEMPLATES[s.template].label}
             </span>
@@ -300,7 +335,7 @@ export function Editor(props: EditorProps) {
                   {design.photoIds.map((id) => (
                     <button key={id} onClick={() => onPhoto(idx, { photoId: id, x: 50, y: 50, zoom: 1 })} className={`h-14 w-14 shrink-0 overflow-hidden rounded-lg ${p?.photoId === id ? "ring-2 ring-blue-600" : ""}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={`/api/photos/${id}`} alt="" className="h-full w-full object-cover" />
+                      <img src={photoSrc(id)} alt="" className="h-full w-full object-cover" />
                     </button>
                   ))}
                   <button
@@ -352,13 +387,14 @@ export function Editor(props: EditorProps) {
       </section>
 
       <section className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
-        <p className="text-xs font-semibold text-neutral-500">가게 색 (모든 장)</p>
-        <div className="mt-1 flex flex-wrap gap-2">
-          {THEME_IDS.map((t: ThemeId) => (
-            <button key={t} onClick={() => update({ ...design, theme: t })} className={`rounded-full border px-3 py-1 text-sm ${design.theme === t ? "border-blue-600 bg-blue-50 font-semibold" : "border-neutral-300"}`}>
-              {THEMES[t].label}
-            </button>
-          ))}
+        <p className="text-xs font-semibold text-neutral-500">색 (모든 장)</p>
+        <div className="mt-2 flex items-start gap-3">
+          <div className="w-[42%] shrink-0 overflow-hidden rounded-lg shadow">
+            <SlideView slide={design.slides[sel] ?? design.slides[0]} theme={design.theme} color={design.color} page={pageOf(design.slides, sel)} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <ColorPicker value={design.color ?? THEME_ACCENT[design.theme]} onChange={(hex) => update({ ...design, color: hex })} />
+          </div>
         </div>
       </section>
 
@@ -405,7 +441,7 @@ export function Editor(props: EditorProps) {
       <div aria-hidden style={{ position: "fixed", left: -20000, top: 0, pointerEvents: "none" }}>
         {design.slides.map((s, i) => (
           <div key={s.id} ref={(el) => void (exportRefs.current[i] = el)} style={{ width: TEMPLATES[s.template].width }}>
-            <SlideView slide={s} theme={design.theme} page={pageOf(design.slides, i)} />
+            <SlideView slide={s} theme={design.theme} color={design.color} page={pageOf(design.slides, i)} />
           </div>
         ))}
       </div>

@@ -68,7 +68,7 @@ describe("게시물 초안 (규칙 기반)", () => {
     expect(d.hashtags).toContain("소금빵");
     expect(d.caption.length).toBeGreaterThan(10);
   });
-  it("넘겨 보는 사진은 장별 구성이 있다", () => {
+  it("카드뉴스는 장별 구성이 있다", () => {
     const d = ruleDraft({ ...item, contentType: "carousel" }, ctx);
     expect(d.slides?.length).toBe(5);
     expect(d.reelScript).toBeNull();

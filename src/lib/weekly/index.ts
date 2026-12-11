@@ -1,4 +1,5 @@
 import type { Account, Category, ContentType } from "../types";
+import { isMockMode } from "../config";
 import { getStore } from "../store";
 import { loadHits, liftLabel, type HitPost } from "../hits";
 import { addDays, kstDate, kstMidnight, weekStartOf } from "../dates";
@@ -200,7 +201,7 @@ function monthOf(day: string) {
   return day.slice(0, 7);
 }
 
-/** 형식별로 올리기 좋은 요일 (월요일부터 0~6): 넘겨 보는 사진은 화요일, 릴스는 금요일 저녁, 사진 1장은 일요일 */
+/** 형식별로 올리기 좋은 요일 (월요일부터 0~6): 카드뉴스는 화요일, 릴스는 금요일 저녁, 사진 1장은 일요일 */
 const DAY_PREF: Record<ContentType, number[]> = {
   carousel: [1, 3, 5, 0, 2, 4, 6],
   reels: [4, 2, 0, 5, 3, 6, 1],
@@ -403,4 +404,39 @@ export async function moveWeeklyRec(account: Account, recId: string, date: strin
   const recs = datedRecs(plan).map((r) => (r.id === recId ? { ...r, date } : r));
   await store.saveWeeklyPlan(account.id, { ...plan, recs });
   return { ok: true };
+}
+
+/**
+ * 추천 하나 찾기. 체험 모드에서는 요청을 받은 서버의 메모리가 비어 있을 수 있어서,
+ * 없으면 같은 추천을 다시 만들어요 (같은 날·같은 주는 늘 같은 결과).
+ */
+export async function findWeeklyRec(account: Account, recId: string, now = new Date()): Promise<{ plan: WeeklyPlan; rec: WeeklyRec } | null> {
+  const weekStart = recId.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStart)) return null;
+  const store = getStore();
+  let plan = await store.getWeeklyPlan(account.id, weekStart);
+  const hit = plan?.recs.find((r) => r.id === recId);
+  if (plan && hit) return { plan, rec: hit };
+  if (!isMockMode()) return null;
+
+  if (!plan) {
+    const current = weekStartOf(now);
+    if (weekStart <= current) plan = await ensureWeeklyPlan(account, now, { weekStart });
+    else for (let ws = current; ws <= weekStart; ws = addDays(ws, 7)) plan = await ensureWeeklyPlan(account, now, { weekStart: ws });
+  }
+  if (!plan) return null;
+  const again = plan.recs.find((r) => r.id === recId);
+  if (again) return { plan, rec: again };
+
+  // "다른 걸로 바꾸기"로 만든 추천: 번호 = 원래 추천 번호 + 바꾼 종류
+  const m = recId.match(/^(\d{4}-\d{2}-\d{2}-\d+)-([a-z_]+)$/);
+  const base = m ? plan.recs.find((r) => r.id === m[1]) : undefined;
+  const kind = m ? (KINDS as Record<string, KindDef | undefined>)[m[2]] : undefined;
+  if (!m || !base || !kind || kind.format !== base.format) return null;
+  const ctx = await draftContext(account, monthOf(weekStart));
+  const rec: WeeklyRec = { ...base, id: recId, kindId: kind.id, slot: "try", reason: "바꿔 드린 종류예요.", refs: [] };
+  rec.draft = ruleDraft(recToPlanItem(rec, weekStart), ctx);
+  const updated = { ...plan, recs: plan.recs.map((r) => (r.id === base.id ? rec : r)) };
+  await store.saveWeeklyPlan(account.id, updated);
+  return { plan: updated, rec };
 }

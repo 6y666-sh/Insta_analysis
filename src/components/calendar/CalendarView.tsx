@@ -8,6 +8,8 @@ import type { Slide } from "@/lib/design/model";
 import type { ThemeId } from "@/lib/design/templates";
 import type { ContentType } from "@/lib/types";
 import { moveRecAction, swapRecAction } from "@/app/create/actions";
+import { loadLocalDesignWithPhotos } from "@/lib/design/local";
+import type { Design } from "@/lib/design/model";
 
 export interface CalendarItem {
   id: string;
@@ -28,12 +30,13 @@ export interface CalendarItem {
   done: boolean;
   ahead: boolean;
   theme: ThemeId;
+  color?: string;
   slides: Slide[];
 }
 
 const FMT: Record<ContentType, { label: string; short: string; bg: string; dot: string }> = {
   reels: { label: "릴스", short: "릴스", bg: "bg-rose-500", dot: "bg-rose-500" },
-  carousel: { label: "넘겨 보는 사진", short: "넘겨 보기", bg: "bg-blue-600", dot: "bg-blue-600" },
+  carousel: { label: "카드뉴스", short: "카드뉴스", bg: "bg-blue-600", dot: "bg-blue-600" },
   photo: { label: "사진 1장", short: "사진 1장", bg: "bg-emerald-600", dot: "bg-emerald-600" },
 };
 const SLOT = { trend: "요즘 잘되는 종류", try: "새로 시도", input: "입력하신 소식" } as const;
@@ -55,15 +58,35 @@ interface Props {
   items: CalendarItem[];
   initialSel: string | null;
   aheadUntil: string;
+  /** 체험 모드: 이 휴대폰에 저장한 완성본을 달력에 반영 */
+  local?: boolean;
 }
 
-export function CalendarView({ month, prevMonth, nextMonth, today, grid, closed, items, initialSel, aheadUntil }: Props) {
+export function CalendarView({ month, prevMonth, nextMonth, today, grid, closed, items: serverItems, initialSel, aheadUntil, local }: Props) {
   const router = useRouter();
   const [sel, setSel] = useState<string | null>(initialSel);
   const [moving, setMoving] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const detailRef = useRef<HTMLDivElement>(null);
+  const [mine, setMine] = useState<Record<string, Design>>({});
+  const ids = serverItems.map((it) => it.id).join(",");
+  useEffect(() => {
+    if (!local) return;
+    let alive = true;
+    (async () => {
+      const found: Record<string, Design> = {};
+      for (const id of ids.split(",").filter(Boolean)) {
+        const d = await loadLocalDesignWithPhotos(id);
+        if (d) found[id] = d;
+      }
+      if (alive) setMine(found);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [local, ids]);
+  const items = serverItems.map((it) => (mine[it.id] ? { ...it, done: true, theme: mine[it.id].theme, color: mine[it.id].color, slides: mine[it.id].slides } : it));
   const byDate = new Map(items.map((it) => [it.date, it]));
   const closedSet = new Set(closed);
   const inMonth = items.filter((it) => it.date.startsWith(month));
@@ -172,7 +195,7 @@ export function CalendarView({ month, prevMonth, nextMonth, today, grid, closed,
                 <>
                   {it.done && <span className="absolute right-1 top-0.5 text-[11px] font-black text-emerald-600">✓</span>}
                   <div className="pointer-events-none w-[34px] overflow-hidden rounded-[5px] shadow-sm">
-                    <SlideView slide={it.slides[0]} theme={it.theme} />
+                    <SlideView slide={it.slides[0]} theme={it.theme} color={it.color} />
                   </div>
                   <span className={`whitespace-nowrap rounded-[5px] px-1 text-[9.5px] font-extrabold text-white ${FMT[it.format].bg}`}>{FMT[it.format].short}</span>
                 </>
@@ -241,7 +264,7 @@ function Detail({ item: it, today, onMove, copy }: { item: CalendarItem; today: 
       <div className="-mx-1 mt-3 flex snap-x gap-2 overflow-x-auto px-1 pb-2">
         {it.slides.map((s, i) => (
           <div key={s.id} className={`shrink-0 snap-start overflow-hidden rounded-xl shadow ${s.template === "D1" ? "w-[46%]" : many ? "w-[62%]" : "w-[70%]"}`}>
-            <SlideView slide={s} theme={it.theme} page={many && i > 0 && i < it.slides.length - 1 ? `${i + 1} / ${it.slides.length}` : undefined} />
+            <SlideView slide={s} theme={it.theme} color={it.color} page={many && i > 0 && i < it.slides.length - 1 ? `${i + 1} / ${it.slides.length}` : undefined} />
           </div>
         ))}
       </div>
