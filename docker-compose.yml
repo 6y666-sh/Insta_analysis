@@ -1,0 +1,18 @@
+# 서버에서: docker compose up -d --build
+# 앱은 서버 안(127.0.0.1:3000)에서만 열고, 바깥 요청은 Caddy(80/443)가 받아서 넘겨줘요.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    # 비밀 값은 서버의 ~/Insta_analysis/.env 에만 둬요 (git에 올리지 않음).
+    # 파일이 없으면 체험(목업) 모드로 떠요.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      AUTOMATION_DATA_DIR: /app/automation-data
+    # 승인 카드·실행 기록이 재배포해도 지워지지 않게 서버 폴더에 보관
+    volumes:
+      - ./automation-data:/app/automation-data

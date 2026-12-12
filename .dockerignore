@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+.github
+.claude
+.vercel
+.env
+.env*.local
+automation-data*
+*.tsbuildinfo
+npm-debug.log*

@@ -1,0 +1,40 @@
+# Deploy: main에 푸시(또는 수동 실행)하면 SSH로 서버에 들어가 최신 코드로 다시 띄워요.
+# 필요한 Secrets: SSH_HOST, SSH_USER, SSH_PRIVATE_KEY (값은 GitHub Settings > Secrets에만)
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: 서버에서 docker compose 로 다시 띄우기
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          command_timeout: 30m
+          script: |
+            set -e
+            cd ~
+            if [ ! -d Insta_analysis/.git ]; then
+              git clone https://github.com/${{ github.repository }}.git Insta_analysis
+            fi
+            cd Insta_analysis
+            git fetch origin main
+            git reset --hard origin/main
+            docker compose up -d --build
+            docker image prune -f
+            docker compose ps
