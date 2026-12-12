@@ -1,6 +1,6 @@
 # 서버에서: cd ~/Insta_analysis/agent && docker compose up -d --build
 # langgraph(A2A 서버, :2024)는 서버 안(127.0.0.1)에서만 열고, 바깥 요청은 Caddy 가 받아서 넘겨줘요.
-# Agent Card 말고 A2A 호출은 Caddy 가 Bearer 토큰(A2A_BEARER)을 확인해요.
+# 바깥에 공개하는 건 Agent Card 와 읽기 전용 chat 그래프 A2A 주소뿐이에요 (Caddy 에서 경로 제한).
 services:
   agent:
     build: .
@@ -10,3 +10,6 @@ services:
       - "127.0.0.1:2024:2024"
     # Agent 키·모델 키는 서버의 ~/Insta_analysis/agent/.env 에만 (git 에 올리지 않음)
     env_file: .env
+    environment:
+      # Agent Card 안의 url 을 공개 https 주소로 (안 넣으면 http://0.0.0.0:2024 가 들어가요)
+      LANGGRAPH_API_URL: https://agent.150-109-238-40.sslip.io

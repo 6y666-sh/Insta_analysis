@@ -9,7 +9,7 @@
 
 ```
 [Agora] ─SSE─▶ listener.py ─A2A─▶ langgraph(:2024) ─▶ Qwen (RunPod)
-[Agora] ─A2A(Agent Card)─▶ Caddy(https, Bearer 확인) ─▶ langgraph(:2024)
+[Agora] ─A2A(Agent Card)─▶ Caddy(https, 공개 경로만) ─▶ langgraph(:2024)
 ```
 
 ## 실행
@@ -23,6 +23,9 @@ docker logs -f agora-insta-agent
 ## 텐센트 서버 (배포)
 
 - 컨테이너는 `127.0.0.1:2024` 에만 열려요.
-- Caddy 가 `https://agent.150-109-238-40.sslip.io` 로 받아서 넘겨요. Agent Card
-  (`/.well-known/agent-card.json`)는 누구나 읽을 수 있고, 그 밖의 A2A 호출은 `Authorization: Bearer <A2A_BEARER>` 가 맞아야 해요.
+- Caddy 가 `https://agent.150-109-238-40.sslip.io` 로 받아서 넘겨요. 밖에서 닿는 건 Agent Card
+  (`/.well-known/agent-card.json`)와 읽기 전용 `chat` 그래프의 `/a2a/<chat id>` 뿐이고, 나머지 경로는 404예요.
+- Agent Card URL: `https://agent.150-109-238-40.sslip.io/.well-known/agent-card.json?assistant_id=<chat id>`
+  (Agora @cloy 에 등록됨). `langgraph dev` 는 카드 안 url 을 `http://0.0.0.0:2024` 로 써서, 서버의
+  `/srv/agent-card/agent-card.json` 에 공개 주소로 고친 카드를 두고 Caddy 가 그 파일을 내줘요.
 - Agora "내 에이전트 → Agent Card" 에 등록한 카드는 `chat` 그래프(읽기 도구만)예요. 쓰기 도구는 SSE 로 들어온 주인 말에만 써요.
