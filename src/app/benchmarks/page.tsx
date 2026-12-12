@@ -35,7 +35,7 @@ export default async function BenchmarksPage({ searchParams }: { searchParams: P
           <Link
             key={cat}
             href={`/benchmarks?c=${cat}`}
-            className={`rounded-full px-3 py-1.5 text-sm ${cat === category ? "bg-neutral-900 font-semibold text-white" : "bg-white text-neutral-700 ring-1 ring-neutral-200"}`}
+            className={`rounded-full px-3 py-1.5 text-sm ${cat === category ? "bg-ig font-semibold text-white" : "bg-white text-neutral-700 ring-1 ring-neutral-200"}`}
           >
             {cat === "beauty" ? "뷰티" : CATEGORY_LABEL[cat]}
           </Link>
@@ -144,7 +144,7 @@ export default async function BenchmarksPage({ searchParams }: { searchParams: P
                       <span className="font-semibold text-neutral-900">참여율 {pct(p.engagementRate)}</span>
                       <span>좋아요 {num(p.likeCount)}</span>
                       {!isMockMode() && (
-                        <a href={p.permalink} target="_blank" rel="noreferrer" className="ml-auto text-blue-700">
+                        <a href={p.permalink} target="_blank" rel="noreferrer" className="ml-auto text-brand-700">
                           보기
                         </a>
                       )}
@@ -179,7 +179,7 @@ export default async function BenchmarksPage({ searchParams }: { searchParams: P
                         <span>터진 게시물 {r.hitPosts}개</span>
                         {r.bestPost?.viewCount != null && <span>조회 {num(r.bestPost.viewCount)}</span>}
                         {!isMockMode() && r.bestPost && (
-                          <a href={r.bestPost.permalink} target="_blank" rel="noreferrer" className="ml-auto text-blue-700">
+                          <a href={r.bestPost.permalink} target="_blank" rel="noreferrer" className="ml-auto text-brand-700">
                             보기
                           </a>
                         )}
@@ -204,7 +204,7 @@ export default async function BenchmarksPage({ searchParams }: { searchParams: P
                       <div className="text-xs text-neutral-500">@{a.benchmark.username}</div>
                     </div>
                     {!isMockMode() && (
-                      <a href={`https://www.instagram.com/${a.benchmark.username}/`} target="_blank" rel="noreferrer" className="shrink-0 text-xs text-blue-700">
+                      <a href={`https://www.instagram.com/${a.benchmark.username}/`} target="_blank" rel="noreferrer" className="shrink-0 text-xs text-brand-700">
                         인스타 보기
                       </a>
                     )}

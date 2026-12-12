@@ -18,7 +18,7 @@ export function InspireRunner({ competitorId, mediaId }: { competitorId: string;
           type="button"
           onClick={run}
           disabled={pending}
-          className="w-full rounded-xl bg-neutral-900 py-3.5 text-sm font-semibold text-white disabled:bg-neutral-400"
+          className="w-full rounded-xl bg-ig py-3.5 text-sm font-semibold text-white disabled:bg-none disabled:bg-neutral-400"
         >
           {pending ? "분석하는 중이에요… (최대 1분)" : "왜 잘 됐는지 분석하고 내 가게용 아이디어 만들기"}
         </button>
@@ -44,8 +44,8 @@ export function InspireRunner({ competitorId, mediaId }: { competitorId: string;
         </ul>
       </section>
 
-      <section className="rounded-2xl border border-blue-200 bg-white p-4 shadow-sm">
-        <p className="text-xs font-medium text-blue-700">우리 가게 버전</p>
+      <section className="rounded-2xl border border-brand-200 bg-white p-4 shadow-sm">
+        <p className="text-xs font-medium text-brand-700">우리 가게 버전</p>
         <h2 className="mt-0.5 text-base font-semibold text-neutral-900">{r.idea.title}</h2>
         <p className="mt-0.5 text-xs text-neutral-500">
           {CONTENT_TYPE_LABEL[r.idea.contentType]} · {r.idea.postingTime}에 올려 보세요
@@ -62,7 +62,7 @@ export function InspireRunner({ competitorId, mediaId }: { competitorId: string;
         <p className="mt-1.5 whitespace-pre-line rounded-xl bg-neutral-50 p-3 text-sm text-neutral-800">
           {r.idea.captionDraft}
           {"\n\n"}
-          <span className="text-blue-700">{r.idea.hashtags.map((t) => `#${t}`).join(" ")}</span>
+          <span className="text-brand-700">{r.idea.hashtags.map((t) => `#${t}`).join(" ")}</span>
         </p>
         <button
           type="button"

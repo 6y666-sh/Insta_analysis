@@ -15,6 +15,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ko">
       <body>
+        <div aria-hidden className="bg-ig-full h-1 w-full" />
         {isMockMode() && (
           <div className="bg-amber-100 px-4 py-1.5 text-center text-xs text-amber-900">
             예시 데이터로 보는 체험 모드예요. 실제 인스타 데이터가 아닙니다.

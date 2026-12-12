@@ -31,7 +31,7 @@ export default async function InspirePage({ params }: { params: Promise<{ compet
           {features.liftVsAccount && <span>이 가게 평소의 {features.liftVsAccount.toFixed(1)}배</span>}
           <span>좋아요 {num(post.likeCount)}</span>
           <span>댓글 {num(post.commentsCount)}</span>
-          <a href={post.permalink} target="_blank" rel="noreferrer" className="ml-auto text-blue-700">
+          <a href={post.permalink} target="_blank" rel="noreferrer" className="ml-auto text-brand-700">
             인스타에서 보기
           </a>
         </div>

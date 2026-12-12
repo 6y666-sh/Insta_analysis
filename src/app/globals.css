@@ -10,3 +10,35 @@ body {
   font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+
+/*
+ * 인스타파일럿 기본 색: 인스타그램 그라디언트(보라·자주·핑크·주황·노랑) 계열.
+ * 흰 글자를 올리는 600 이상, 글자로 쓰는 700은 흰 바탕 대비 4.5:1 이상이 되게 골랐어요.
+ */
+@theme {
+  --color-brand-50: #fdf0f6;
+  --color-brand-100: #fbe1ee;
+  --color-brand-200: #f6c2da;
+  --color-brand-300: #ee97bf;
+  --color-brand-400: #e2609c;
+  --color-brand-500: #d62976;
+  --color-brand-600: #c13584;
+  --color-brand-700: #a22a6e;
+  --color-brand-800: #84235a;
+  --color-brand-900: #681c48;
+  --color-ig-purple: #833ab4;
+  --color-ig-pink: #d62976;
+  --color-ig-orange: #fa7e1e;
+  --color-ig-yellow: #feda75;
+}
+
+/* 주요 버튼: 보라 → 자주 → 핑크 (흰 글자 대비 4.7:1 이상). 주황·노랑은 글자 대비가 낮아 장식 띠에만 써요 */
+@utility bg-ig {
+  background-color: #c13584;
+  background-image: linear-gradient(90deg, #833ab4 0%, #c13584 55%, #d62976 100%);
+}
+
+/* 장식용 얇은 띠 (글자 없이) */
+@utility bg-ig-full {
+  background-image: linear-gradient(90deg, #833ab4, #c13584, #d62976, #fa7e1e, #feda75);
+}

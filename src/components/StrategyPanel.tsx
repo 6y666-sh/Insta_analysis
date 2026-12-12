@@ -18,7 +18,7 @@ export function StrategyPanel({ category, initial }: { category: Category; initi
           type="button"
           disabled={pending}
           onClick={() => start(async () => setState(await createStrategyAction(category)))}
-          className="w-full rounded-xl bg-neutral-900 py-3.5 text-sm font-semibold text-white disabled:bg-neutral-400"
+          className="w-full rounded-xl bg-ig py-3.5 text-sm font-semibold text-white disabled:bg-none disabled:bg-neutral-400"
         >
           {pending ? "전략을 만드는 중이에요… (최대 1분)" : "이번 주 전략 만들기"}
         </button>
@@ -37,7 +37,7 @@ export function StrategyPanel({ category, initial }: { category: Category; initi
               {i + 1}. {it.title}
             </div>
             <div className="mt-1 text-xs text-neutral-600">근거: {it.evidence}</div>
-            <div className="mt-1 text-sm text-blue-800">👉 {it.action}</div>
+            <div className="mt-1 text-sm text-brand-800">👉 {it.action}</div>
           </li>
         ))}
       </ol>

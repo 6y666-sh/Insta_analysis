@@ -24,7 +24,7 @@ export default async function AnalysisPage() {
         <Card>
           <Empty>
             아직 등록한 경쟁 가게가 없어요.{" "}
-            <Link href="/settings" className="text-blue-700 underline">
+            <Link href="/settings" className="text-brand-700 underline">
               등록하러 가기
             </Link>
           </Empty>
@@ -159,7 +159,7 @@ export default async function AnalysisPage() {
                   {competitorIdByOwner[p.ownerUsername] ? (
                     <Link
                       href={`/inspire/${encodeURIComponent(competitorIdByOwner[p.ownerUsername])}/${encodeURIComponent(p.id)}`}
-                      className="mt-1.5 inline-block rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700"
+                      className="mt-1.5 inline-block rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-700"
                     >
                       ✨ 이걸 참고해 우리 가게 버전 만들기
                     </Link>
@@ -191,7 +191,7 @@ export default async function AnalysisPage() {
             {goodTags.length === 0 ? (
               <Empty>아직 비교할 만큼 태그가 쌓이지 않았어요.</Empty>
             ) : (
-              <HBars bars={goodTags.map((t) => ({ label: `#${t.tag}`, value: t.avgEngagementRate, display: pct(t.avgEngagementRate), color: "#257de0", note: `${t.uses}회 · ${t.accounts}곳 사용` }))} />
+              <HBars bars={goodTags.map((t) => ({ label: `#${t.tag}`, value: t.avgEngagementRate, display: pct(t.avgEngagementRate), color: "#c13584", note: `${t.uses}회 · ${t.accounts}곳 사용` }))} />
             )}
           </div>
         </div>

@@ -29,7 +29,7 @@ export function BottomNav() {
             <li key={it.href}>
               <Link
                 href={it.href}
-                className={`flex flex-col items-center gap-0.5 py-2 text-[11px] ${active ? "font-semibold text-neutral-900" : "text-neutral-500"}`}
+                className={`flex flex-col items-center gap-0.5 py-2 text-[11px] ${active ? "font-semibold text-brand-700" : "text-neutral-500"}`}
               >
                 <span aria-hidden className="text-lg leading-none">
                   {it.icon}

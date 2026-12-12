@@ -22,7 +22,7 @@ export default async function ReportsPage() {
               <Link href={`/reports/${r.weekStart}`} className="block py-3">
                 <div className="flex items-center gap-2 text-xs text-neutral-500">
                   {formatWeekRange(r.weekStart)}
-                  {i === 0 && <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">최신</span>}
+                  {i === 0 && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700">최신</span>}
                 </div>
                 <div className="mt-0.5 text-sm font-medium text-neutral-900">{r.headline}</div>
               </Link>

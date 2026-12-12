@@ -111,11 +111,11 @@ export function SchedulePanel(p: Props) {
       </div>
 
       {schedule?.status === "approved" && (
-        <div className="flex items-center justify-between gap-2 rounded-xl bg-blue-50 p-3 text-sm text-blue-900">
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-brand-50 p-3 text-sm text-brand-900">
           <span>
             <b>예약됨</b> · {schedule.date} {schedule.time} · {kind(schedule)}
           </span>
-          <button onClick={cancel} disabled={!!busy} className="shrink-0 rounded-lg border border-blue-300 bg-white px-2 py-1 text-xs font-semibold disabled:opacity-60">
+          <button onClick={cancel} disabled={!!busy} className="shrink-0 rounded-lg border border-brand-300 bg-white px-2 py-1 text-xs font-semibold disabled:opacity-60">
             예약 취소
           </button>
         </div>
@@ -145,7 +145,7 @@ export function SchedulePanel(p: Props) {
           </label>
           <label className="block text-xs text-neutral-500">
             해시태그 (띄어쓰기로 구분)
-            <input value={tags} onChange={(e) => setTags(e.target.value)} className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-[15px] text-blue-700" />
+            <input value={tags} onChange={(e) => setTags(e.target.value)} className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-[15px] text-brand-700" />
           </label>
           <label className="flex items-start gap-2 text-sm text-neutral-800">
             <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-1" />
@@ -154,7 +154,7 @@ export function SchedulePanel(p: Props) {
               {p.local && <span className="block text-xs text-neutral-500">체험 모드라 실제로는 올라가지 않고 연습 기록만 남아요.</span>}
             </span>
           </label>
-          <button onClick={book} disabled={!!busy || !!blocked || !confirmed} className="w-full rounded-xl bg-blue-600 py-3 text-base font-bold text-white disabled:opacity-50">
+          <button onClick={book} disabled={!!busy || !!blocked || !confirmed} className="w-full rounded-xl bg-brand-600 py-3 text-base font-bold text-white disabled:opacity-50">
             {busy ?? (schedule?.status === "approved" ? "이 내용으로 예약 바꾸기" : "예약 걸기")}
           </button>
         </>

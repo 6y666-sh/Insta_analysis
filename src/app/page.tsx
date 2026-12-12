@@ -47,12 +47,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
         </a>
       )}
 
-      <Link href={profile ? "/week" : "/onboarding"} className="block rounded-2xl bg-blue-600 p-4 text-white shadow-sm">
+      <Link href={profile ? "/week" : "/onboarding"} className="block rounded-2xl bg-brand-600 p-4 text-white shadow-sm">
         <div className="text-xs opacity-90">같은 업종에서 요즘 잘되는 종류로 · 사진만 올리면 완성</div>
         <div className="mt-0.5 text-xl font-extrabold">{profile ? "이번 주 게시물 만들기 →" : "가게 정보 5분 입력하고 게시물 받기 →"}</div>
       </Link>
       {profile && (
-        <Link href="/calendar" className="block text-right text-sm text-blue-700">
+        <Link href="/calendar" className="block text-right text-sm text-brand-700">
           한 달 달력 보기 →
         </Link>
       )}
@@ -61,7 +61,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
         title="이번 주 리포트"
         subtitle={`${formatWeekRange(report.weekStart)} · 매주 월요일 아침 갱신`}
         action={
-          <Link href={`/reports/${report.weekStart}`} className="text-sm font-medium text-blue-700">
+          <Link href={`/reports/${report.weekStart}`} className="text-sm font-medium text-brand-700">
             자세히
           </Link>
         }
@@ -99,12 +99,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
       {data.competitors.length === 0 ? (
         <Card title="경쟁 가게를 등록해 주세요">
           <p className="text-sm text-neutral-600">비교하고 싶은 동네 가게 인스타 아이디를 3곳까지 넣을 수 있어요.</p>
-          <Link href="/settings" className="mt-3 block rounded-xl bg-neutral-900 py-3 text-center text-sm font-semibold text-white">
+          <Link href="/settings" className="mt-3 block rounded-xl bg-ig py-3 text-center text-sm font-semibold text-white">
             경쟁 가게 등록하기
           </Link>
         </Card>
       ) : (
-        <Link href="/analysis" className="block rounded-2xl bg-neutral-900 p-4 text-center text-sm font-semibold text-white">
+        <Link href="/analysis" className="block rounded-2xl bg-ig p-4 text-center text-sm font-semibold text-white">
           경쟁 가게 {data.competitors.length}곳과 자세히 비교하기 →
         </Link>
       )}

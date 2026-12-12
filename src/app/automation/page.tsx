@@ -59,7 +59,7 @@ export default async function AutomationPage({ searchParams }: { searchParams: P
             <label className="flex items-center gap-1">
               <input type="checkbox" name="checked" /> 원인을 확인했어요
             </label>
-            <button className="rounded-lg bg-neutral-900 px-3 py-1.5 text-xs text-white">멈춤 풀기</button>
+            <button className="rounded-lg bg-ig px-3 py-1.5 text-xs text-white">멈춤 풀기</button>
           </form>
         </Card>
       )}
@@ -77,7 +77,7 @@ export default async function AutomationPage({ searchParams }: { searchParams: P
       </div>
 
       <form action={runPlanAction}>
-        <button className="w-full rounded-xl bg-neutral-900 py-3 text-sm font-semibold text-white" disabled={!!stop}>
+        <button className="w-full rounded-xl bg-ig py-3 text-sm font-semibold text-white" disabled={!!stop}>
           다음 주 기획 만들기 (승인 카드까지)
         </button>
       </form>
@@ -129,8 +129,8 @@ export default async function AutomationPage({ searchParams }: { searchParams: P
               <div>
                 <div className="mb-1 text-xs font-semibold text-neutral-800">평소의 2배 이상 터진 게시물</div>
                 <ul className="space-y-1 text-xs">
-                  {ext.hits.map((h) => (
-                    <li key={h.permalink}>
+                  {ext.hits.map((h, i) => (
+                    <li key={`${h.permalink}-${i}`}>
                       <a href={h.permalink} target="_blank" rel="noreferrer" className="underline">
                         @{h.username}
                       </a>{" "}
@@ -331,10 +331,10 @@ function ApprovalItem({ card }: { card: ApprovalCard }) {
         </label>
         <p className="text-[11px] text-neutral-500">승인하면 이 시각(한국 시간)에 앱이 자동으로 올려요. 앱 서버가 켜져 있어야 해요.</p>
         <div className="flex gap-2">
-          <button name="value" value="approve" className="flex-1 rounded-lg bg-neutral-900 py-2 text-white">
+          <button name="value" value="approve" className="flex-1 rounded-lg bg-ig py-2 text-white">
             예약 승인
           </button>
-          <button name="value" value="approve_now" className="flex-1 rounded-lg bg-blue-600 py-2 text-white">
+          <button name="value" value="approve_now" className="flex-1 rounded-lg bg-brand-600 py-2 text-white">
             지금 올리기
           </button>
           <button name="value" value="hold" className="flex-1 rounded-lg border border-neutral-300 py-2">

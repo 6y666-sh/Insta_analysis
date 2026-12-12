@@ -55,7 +55,7 @@ function PostCard({ p, rank }: { p: MonthlyPostCard; rank: string }) {
           <span className="ml-1 text-xs font-medium text-neutral-500">{p.bigLabel}</span>
         </div>
         {p.note && <div className="text-xs text-neutral-500">{p.note}</div>}
-        <a href={p.permalink} target="_blank" rel="noreferrer" className="mt-auto pt-1.5 text-sm font-medium text-blue-700">
+        <a href={p.permalink} target="_blank" rel="noreferrer" className="mt-auto pt-1.5 text-sm font-medium text-brand-700">
           인스타에서 보기 ↗
         </a>
         {p.competitorId && (
@@ -70,17 +70,17 @@ function PostCard({ p, rank }: { p: MonthlyPostCard; rank: string }) {
 
 function HitCardView({ h }: { h: HitCard }) {
   return (
-    <a href={h.permalink} target="_blank" rel="noreferrer" className="flex flex-col overflow-hidden rounded-xl border border-neutral-200 hover:border-blue-400">
+    <a href={h.permalink} target="_blank" rel="noreferrer" className="flex flex-col overflow-hidden rounded-xl border border-neutral-200 hover:border-brand-400">
       <TypeTile type={h.contentType} size="lg" badge={h.source === "hashtag" ? "#" : undefined} />
       <div className="flex flex-1 flex-col gap-0.5 p-2.5">
         <div className="truncate text-[11px] text-neutral-500">{h.ownerLabel}</div>
         <div className="line-clamp-2 text-sm font-semibold text-neutral-900">{h.title}</div>
-        <div className="text-lg font-extrabold leading-tight text-blue-700">{h.liftText}</div>
+        <div className="text-lg font-extrabold leading-tight text-brand-700">{h.liftText}</div>
         <div className="text-xs text-neutral-500">
           좋아요·댓글 {h.reactions.toLocaleString("ko-KR")}개{h.per100 !== null ? ` · 팔로워 100명 중 ${h.per100}명` : ""}
         </div>
         <div className="mt-auto pt-1 text-[11px] text-neutral-500">{h.topicLabel}</div>
-        <span className="text-sm font-medium text-blue-700">인스타에서 보기 ↗</span>
+        <span className="text-sm font-medium text-brand-700">인스타에서 보기 ↗</span>
       </div>
     </a>
   );
@@ -96,7 +96,7 @@ function FormulaCardView({ f, uses }: { f: Formula; uses: number }) {
           <div className="mt-0.5 flex flex-wrap gap-1 text-[11px]">
             <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-700">{TOPICS[f.topic].label}</span>
             {f.evidenceCount > 0 ? (
-              <span className="rounded-full bg-blue-50 px-2 py-0.5 font-semibold text-blue-700">
+              <span className="rounded-full bg-brand-50 px-2 py-0.5 font-semibold text-brand-700">
                 근거 {f.evidenceCount}개 · 평소의 {f.avgLift.toFixed(1)}배
               </span>
             ) : (
@@ -111,7 +111,7 @@ function FormulaCardView({ f, uses }: { f: Formula; uses: number }) {
       <ol className="mt-2 space-y-1">
         {f.steps.map((s, i) => (
           <li key={i} className="flex gap-2 text-sm text-neutral-800">
-            <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-neutral-900 text-[11px] font-bold text-white">{i + 1}</span>
+            <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-ig text-[11px] font-bold text-white">{i + 1}</span>
             <span className="min-w-0">{fillMenu(s, "○○")}</span>
           </li>
         ))}
@@ -120,11 +120,11 @@ function FormulaCardView({ f, uses }: { f: Formula; uses: number }) {
         <ul className="mt-2 space-y-1">
           {f.refs.slice(0, 2).map((r, i) => (
             <li key={i} className="min-w-0">
-              <a href={r.permalink} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-2 rounded-lg bg-neutral-50 p-1.5 text-xs hover:bg-blue-50">
+              <a href={r.permalink} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-2 rounded-lg bg-neutral-50 p-1.5 text-xs hover:bg-brand-50">
                 <TypeTile type={r.contentType} size="sm" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium text-neutral-900">{r.label}</span>
-                  <span className="block font-bold text-blue-700">{r.liftText} ↗</span>
+                  <span className="block font-bold text-brand-700">{r.liftText} ↗</span>
                 </span>
               </a>
             </li>
@@ -168,7 +168,7 @@ export default async function MonthlyReportPage({ params, searchParams }: { para
               {d.hitsTotal ? `같은 업종 잘된 게시물 ${d.hitsTotal}개에서 뽑은 공식으로 만들었어요` : "업종 공식으로 만들었어요"}
             </p>
           </div>
-          <div className="rounded-2xl bg-blue-600 px-4 py-2 text-white">
+          <div className="rounded-2xl bg-brand-600 px-4 py-2 text-white">
             <span className="text-3xl font-extrabold">{remaining === 0 ? "완성" : `${d.plan.length - remaining}/${d.plan.length}`}</span>
             <span className="ml-1 text-sm font-semibold">초안</span>
           </div>
@@ -202,7 +202,7 @@ export default async function MonthlyReportPage({ params, searchParams }: { para
             쉬는 날 (날짜만)
             <input name="closedDays" defaultValue={d.usedInput?.closedDays.join(", ") ?? ""} placeholder="예: 25, 31" className="mt-1 w-full rounded-xl border border-neutral-300 px-3 py-2.5 text-[15px]" maxLength={60} />
           </label>
-          <button type="submit" className="w-full rounded-xl bg-neutral-900 py-3 text-sm font-semibold text-white">
+          <button type="submit" className="w-full rounded-xl bg-ig py-3 text-sm font-semibold text-white">
             저장하고 계획 다시 짜기
           </button>
         </form>
@@ -231,7 +231,7 @@ export default async function MonthlyReportPage({ params, searchParams }: { para
       )}
 
       {/* 4. 다음 달 게시물 → 초안 만들기 */}
-      <section className="rounded-2xl border-2 border-blue-600 bg-white p-4 shadow-sm">
+      <section className="rounded-2xl border-2 border-brand-600 bg-white p-4 shadow-sm">
         <h2 className="text-xl font-extrabold text-neutral-900">{monthLabel(d.planMonth)}에 올릴 게시물 {d.plan.length}개</h2>
         <p className="mt-0.5 text-xs text-neutral-500">
           위 공식에 우리 가게 정보를 넣어 {d.planSource === "ai" ? "AI가" : "기본 규칙으로"} 짰어요. 하나씩 또는 한 번에 실제 게시물(캡션·해시태그·릴스 대본·촬영 목록)로 만들 수 있어요.
@@ -247,21 +247,21 @@ export default async function MonthlyReportPage({ params, searchParams }: { para
                 <div className="flex gap-3">
                   <TypeTile type={p.contentType} />
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-bold text-blue-700">
+                    <div className="text-sm font-bold text-brand-700">
                       {shortDay(p.date)} {p.time}
                     </div>
                     <div className="text-base font-bold text-neutral-900">{p.topic}</div>
                     <div className="mt-0.5 flex flex-wrap gap-1 text-[11px]">
                       <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-700">{CONTENT_TYPE_LABEL[p.contentType]}</span>
                       <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">목적: {p.goal}</span>
-                      {p.formulaName && <span className="rounded-full bg-blue-50 px-2 py-0.5 text-blue-700">공식: {p.formulaName}</span>}
+                      {p.formulaName && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-brand-700">공식: {p.formulaName}</span>}
                       {draft && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-800">게시물 완성</span>}
                     </div>
                   </div>
                 </div>
                 <p className="mt-2 text-sm text-neutral-700">왜? {p.reason}</p>
                 {refsOf(p).map((r, i) => (
-                  <a key={i} href={r.permalink} target="_blank" rel="noreferrer" className="mt-1 block truncate text-xs text-blue-700">
+                  <a key={i} href={r.permalink} target="_blank" rel="noreferrer" className="mt-1 block truncate text-xs text-brand-700">
                     근거 게시물: {r.label}
                     {r.liftText ? ` (${r.liftText})` : ""} ↗
                   </a>
@@ -290,7 +290,7 @@ export default async function MonthlyReportPage({ params, searchParams }: { para
             <p className="mt-1 text-sm text-neutral-600">{d.subline}</p>
           </div>
           {s.followerDelta !== null && (
-            <div className="rounded-2xl bg-blue-600 px-4 py-2 text-white">
+            <div className="rounded-2xl bg-brand-600 px-4 py-2 text-white">
               <span className="text-3xl font-extrabold">{s.followerDelta >= 0 ? `+${n(s.followerDelta)}` : n(s.followerDelta)}</span>
               <span className="ml-1 text-sm font-semibold">팔로워</span>
             </div>
@@ -323,11 +323,11 @@ export default async function MonthlyReportPage({ params, searchParams }: { para
           <ul className="mt-3 grid gap-2 sm:grid-cols-2">
             {d.growthEvents.map((e, i) => (
               <li key={e.postId} className="min-w-0">
-                <a href={e.permalink} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-3 rounded-xl border border-neutral-200 p-2 hover:border-blue-400">
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-blue-600 text-xs font-bold text-white">{i + 1}</span>
+                <a href={e.permalink} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-3 rounded-xl border border-neutral-200 p-2 hover:border-brand-400">
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-600 text-xs font-bold text-white">{i + 1}</span>
                   <TypeTile type={e.contentType} size="sm" />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-lg font-extrabold text-blue-700">+{e.gain}명</span>
+                    <span className="block text-lg font-extrabold text-brand-700">+{e.gain}명</span>
                     <span className="block truncate text-sm font-medium text-neutral-900">{e.title}</span>
                     <span className="block text-xs text-neutral-500">
                       {shortDay(e.date)} {CONTENT_TYPE_LABEL[e.contentType]} · 인스타에서 보기 ↗
@@ -362,7 +362,7 @@ export default async function MonthlyReportPage({ params, searchParams }: { para
             </thead>
             <tbody>
               {d.rows.map((r) => (
-                <tr key={r.username} className={`border-t border-neutral-100 ${r.isMe ? "bg-blue-50/60 font-semibold" : ""}`}>
+                <tr key={r.username} className={`border-t border-neutral-100 ${r.isMe ? "bg-brand-50/60 font-semibold" : ""}`}>
                   <td className="px-1 py-2">{r.isMe ? `${r.name} (우리)` : r.name}</td>
                   <td className="px-1 py-2 text-right">{r.posts}개</td>
                   <td className="px-1 py-2 text-right">{r.reels}개</td>
@@ -389,7 +389,7 @@ export default async function MonthlyReportPage({ params, searchParams }: { para
       {/* 5. 형식·시간대 */}
       <Card title="어떤 게시물을 많이 봤을까요?" subtitle="게시물 1개당 평균 몇 명이 봤는지">
         <div className="grid gap-5 sm:grid-cols-2">
-          <HBars bars={d.myTypes.map((t) => ({ label: `${t.label} (${t.count}개)`, value: t.value ?? 0, display: n(t.value, "명"), color: "#257de0" }))} />
+          <HBars bars={d.myTypes.map((t) => ({ label: `${t.label} (${t.count}개)`, value: t.value ?? 0, display: n(t.value, "명"), color: "#c13584" }))} />
           <HBars bars={d.mySlots.map((t) => ({ label: `${t.label} (${t.count}개)`, value: t.value ?? 0, display: n(t.value, "명"), color: "#f47230" }))} />
         </div>
         {d.findings.length > 0 && (

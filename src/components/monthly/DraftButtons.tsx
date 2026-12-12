@@ -24,7 +24,7 @@ export function DraftButton({ month, itemId, made }: { month: string; itemId: st
         className={
           made
             ? "w-full py-1.5 text-xs text-neutral-500 underline disabled:opacity-50"
-            : "w-full rounded-lg bg-neutral-900 py-2.5 text-sm font-semibold text-white disabled:bg-neutral-400"
+            : "w-full rounded-lg bg-ig py-2.5 text-sm font-semibold text-white disabled:bg-none disabled:bg-neutral-400"
         }
       >
         {pending ? "만드는 중이에요…" : made ? "이 게시물 다시 만들기" : "이 게시물 만들기"}
@@ -52,7 +52,7 @@ export function DraftAllButton({ month, remaining }: { month: string; remaining:
             if (!r.error) router.refresh();
           })
         }
-        className="w-full rounded-xl bg-blue-600 py-3.5 text-sm font-semibold text-white disabled:bg-neutral-400"
+        className="w-full rounded-xl bg-brand-600 py-3.5 text-sm font-semibold text-white disabled:bg-none disabled:bg-neutral-400"
       >
         {pending ? `${remaining}개 만드는 중이에요… (최대 2분)` : `남은 게시물 ${remaining}개 한 번에 만들기`}
       </button>

@@ -50,7 +50,7 @@ export default async function SettingsPage() {
       </Card>
 
       <Card title="가게 정보" subtitle="메뉴·말투·찍을 수 있는 것. 게시물을 만들 때 써요.">
-        <Link href="/onboarding" className="block rounded-xl bg-neutral-900 py-2.5 text-center text-sm font-semibold text-white">
+        <Link href="/onboarding" className="block rounded-xl bg-ig py-2.5 text-center text-sm font-semibold text-white">
           가게 정보 보기·고치기
         </Link>
       </Card>
@@ -64,7 +64,7 @@ export default async function SettingsPage() {
               </option>
             ))}
           </select>
-          <button className="rounded-xl bg-neutral-900 px-4 text-sm font-semibold text-white">저장</button>
+          <button className="rounded-xl bg-ig px-4 text-sm font-semibold text-white">저장</button>
         </form>
       </Card>
 

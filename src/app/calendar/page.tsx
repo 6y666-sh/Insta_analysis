@@ -108,7 +108,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         local={isMockMode()}
       />
       <div className="flex justify-between text-sm">
-        <Link href="/week" className="text-blue-700">
+        <Link href="/week" className="text-brand-700">
           이번 주 뜨는 종류 보기 →
         </Link>
         <Link href="/monthly" className="text-neutral-500">

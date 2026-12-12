@@ -251,7 +251,7 @@ export function Editor(props: EditorProps) {
               </div>
             </>
           )}
-          <button onClick={make} disabled={!!busy} className="mt-4 w-full rounded-xl bg-blue-600 py-3 text-base font-bold text-white disabled:opacity-60">
+          <button onClick={make} disabled={!!busy} className="mt-4 w-full rounded-xl bg-brand-600 py-3 text-base font-bold text-white disabled:opacity-60">
             {busy ?? (pool.length || !props.photosNeeded ? "② 이 사진으로 완성본 만들기" : "사진 없이 먼저 만들어 보기")}
           </button>
           {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
@@ -291,7 +291,7 @@ export function Editor(props: EditorProps) {
       {/* 장 목록 (옆으로 넘기기) */}
       <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2">
         {design.slides.map((s, i) => (
-          <div key={s.id} role="button" tabIndex={0} onClick={() => setSel(i)} onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && setSel(i)} className={`w-[72%] max-w-[300px] shrink-0 snap-center rounded-md text-left ${i === sel ? "ring-2 ring-blue-600 ring-offset-2" : "cursor-pointer opacity-80"}`}>
+          <div key={s.id} role="button" tabIndex={0} onClick={() => setSel(i)} onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && setSel(i)} className={`w-[72%] max-w-[300px] shrink-0 snap-center rounded-md text-left ${i === sel ? "ring-2 ring-brand-600 ring-offset-2" : "cursor-pointer opacity-80"}`}>
             <SlideView slide={s} theme={design.theme} color={design.color} page={pageOf(design.slides, i)} editable={i === sel} onText={(k, v) => setSlide(i, (x) => ({ ...x, texts: { ...x.texts, [k]: v } }))} onPhoto={i === sel ? onPhoto : undefined} />
             <span className="mt-1 block text-center text-xs text-neutral-500">
               {i + 1}장 · {TEMPLATES[s.template].label}
@@ -341,7 +341,7 @@ export function Editor(props: EditorProps) {
             <p className="text-xs font-semibold text-neutral-500">템플릿 바꾸기</p>
             <div className="mt-1 flex flex-wrap gap-2">
               {[slide.template, ...def.swapWith].map((t) => (
-                <button key={t} onClick={() => setSlide(sel, (s) => switchTemplate(s, t as TemplateId))} className={`rounded-full border px-3 py-1 text-sm ${t === slide.template ? "border-blue-600 bg-blue-50 font-semibold" : "border-neutral-300"}`}>
+                <button key={t} onClick={() => setSlide(sel, (s) => switchTemplate(s, t as TemplateId))} className={`rounded-full border px-3 py-1 text-sm ${t === slide.template ? "border-brand-600 bg-brand-50 font-semibold" : "border-neutral-300"}`}>
                   {TEMPLATES[t as TemplateId].label}
                 </button>
               ))}
@@ -356,7 +356,7 @@ export function Editor(props: EditorProps) {
               <div key={idx} className="space-y-1">
                 <div className="flex gap-2 overflow-x-auto pb-1">
                   {design.photoIds.map((id) => (
-                    <button key={id} onClick={() => onPhoto(idx, { photoId: id, x: 50, y: 50, zoom: 1 })} className={`h-14 w-14 shrink-0 overflow-hidden rounded-lg ${p?.photoId === id ? "ring-2 ring-blue-600" : ""}`}>
+                    <button key={id} onClick={() => onPhoto(idx, { photoId: id, x: 50, y: 50, zoom: 1 })} className={`h-14 w-14 shrink-0 overflow-hidden rounded-lg ${p?.photoId === id ? "ring-2 ring-brand-600" : ""}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={photoSrc(id)} alt="" className="h-full w-full object-cover" />
                     </button>
@@ -401,7 +401,7 @@ export function Editor(props: EditorProps) {
             })}
             <div className="flex gap-2">
               <input value={ask} onChange={(e) => setAsk(e.target.value)} onKeyDown={(e) => e.key === "Enter" && revise()} placeholder="말로 고치기: 예) 더 짧게, 가격 빼 줘" className="min-w-0 flex-1 rounded-lg border border-neutral-300 px-3 py-2 text-[15px]" />
-              <button onClick={revise} disabled={!!busy || !ask.trim()} className="rounded-lg bg-neutral-900 px-3 text-sm font-semibold text-white disabled:opacity-50">
+              <button onClick={revise} disabled={!!busy || !ask.trim()} className="rounded-lg bg-ig px-3 text-sm font-semibold text-white disabled:opacity-50">
                 고치기
               </button>
             </div>
@@ -427,21 +427,21 @@ export function Editor(props: EditorProps) {
           <button onClick={() => savePng([sel])} disabled={!!busy} className="rounded-xl border border-neutral-300 py-3 text-sm font-semibold disabled:opacity-60">
             이 장만 저장
           </button>
-          <button onClick={() => savePng(design.slides.map((_, i) => i))} disabled={!!busy} className="rounded-xl bg-blue-600 py-3 text-sm font-bold text-white disabled:opacity-60">
+          <button onClick={() => savePng(design.slides.map((_, i) => i))} disabled={!!busy} className="rounded-xl bg-brand-600 py-3 text-sm font-bold text-white disabled:opacity-60">
             {busy ?? `전체 ${design.slides.length}장 저장`}
           </button>
         </div>
         <div>
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold text-neutral-500">캡션 + 해시태그</p>
-            <button onClick={copyCaption} className="text-sm font-semibold text-blue-700">
+            <button onClick={copyCaption} className="text-sm font-semibold text-brand-700">
               {copied ? "복사됨 ✓" : "복사"}
             </button>
           </div>
           <p className="mt-1 whitespace-pre-line rounded-lg bg-neutral-50 p-3 text-sm text-neutral-800">
             {props.caption}
             {"\n\n"}
-            <span className="text-blue-700">{props.hashtags.map((t) => `#${t}`).join(" ")}</span>
+            <span className="text-brand-700">{props.hashtags.map((t) => `#${t}`).join(" ")}</span>
           </p>
         </div>
         {props.reelScript && (

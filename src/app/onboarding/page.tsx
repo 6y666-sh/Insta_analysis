@@ -28,7 +28,7 @@ function Step({ n, title, desc, children }: { n: number; title: string; desc?: s
   return (
     <section className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
       <div className="flex items-center gap-2">
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-blue-600 text-sm font-bold text-white">{n}</span>
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-600 text-sm font-bold text-white">{n}</span>
         <h2 className="text-base font-bold text-neutral-900">{title}</h2>
       </div>
       {desc && <p className="mt-1 text-xs text-neutral-500">{desc}</p>}
@@ -41,8 +41,8 @@ const input = "w-full rounded-xl border border-neutral-300 px-3 py-2.5 text-[15p
 
 function Choice({ name, value, checked, children, type = "radio" }: { name: string; value?: string; checked: boolean; children: React.ReactNode; type?: "radio" | "checkbox" }) {
   return (
-    <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-neutral-200 p-3 has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50">
-      <input type={type} name={name} value={value} defaultChecked={checked} className="mt-1 h-4 w-4 shrink-0 accent-blue-600" />
+    <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-neutral-200 p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
+      <input type={type} name={name} value={value} defaultChecked={checked} className="mt-1 h-4 w-4 shrink-0 accent-brand-600" />
       <span className="min-w-0 text-sm text-neutral-900">{children}</span>
     </label>
   );
@@ -169,7 +169,7 @@ export default async function OnboardingPage() {
         <input name="bannedWords" defaultValue={p.bannedWords.join(", ")} placeholder="예: 최고, 1등" className={input} maxLength={200} />
       </Step>
 
-      <button type="submit" className="w-full rounded-2xl bg-blue-600 py-4 text-base font-bold text-white shadow-sm">
+      <button type="submit" className="w-full rounded-2xl bg-brand-600 py-4 text-base font-bold text-white shadow-sm">
         저장하고 이번 주 게시물 보기
       </button>
       <p className="text-center text-xs text-neutral-500">매달 1일에는 신메뉴·행사·쉬는 날만 1분 동안 물어볼게요.</p>

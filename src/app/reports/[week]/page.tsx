@@ -42,7 +42,7 @@ export default async function ReportPage({ params }: { params: Promise<{ week: s
             </thead>
             <tbody>
               {d.rows.map((r) => (
-                <tr key={r.username} className={`border-t border-neutral-100 ${r.isMe ? "bg-blue-50/50" : ""}`}>
+                <tr key={r.username} className={`border-t border-neutral-100 ${r.isMe ? "bg-brand-50/50" : ""}`}>
                   <td className="px-1 py-2">
                     <div className="flex items-center gap-1.5">
                       <Dot color={colorByUser[r.username]} />
@@ -77,14 +77,14 @@ export default async function ReportPage({ params }: { params: Promise<{ week: s
             <span className="font-semibold text-neutral-900">참여율 {pct(d.bestCompetitorPost.engagementRate)}</span>
             <span>좋아요 {num(d.bestCompetitorPost.likeCount)}</span>
             <span>댓글 {num(d.bestCompetitorPost.commentsCount)}</span>
-            <a href={d.bestCompetitorPost.permalink} target="_blank" rel="noreferrer" className="ml-auto text-blue-700">
+            <a href={d.bestCompetitorPost.permalink} target="_blank" rel="noreferrer" className="ml-auto text-brand-700">
               인스타에서 보기
             </a>
           </div>
           {bestCompetitorId && (
             <Link
               href={`/inspire/${encodeURIComponent(bestCompetitorId)}/${encodeURIComponent(d.bestCompetitorPost.id)}`}
-              className="mt-3 block rounded-xl bg-blue-50 py-2.5 text-center text-sm font-medium text-blue-700"
+              className="mt-3 block rounded-xl bg-brand-50 py-2.5 text-center text-sm font-medium text-brand-700"
             >
               ✨ 이걸 참고해 우리 가게 버전 만들기
             </Link>
@@ -119,7 +119,7 @@ export default async function ReportPage({ params }: { params: Promise<{ week: s
               <p className="mt-2 whitespace-pre-line rounded-lg bg-white p-2.5 text-sm text-neutral-800">
                 {s.captionDraft}
                 {"\n"}
-                <span className="text-blue-700">{s.hashtags.map((t) => `#${t}`).join(" ")}</span>
+                <span className="text-brand-700">{s.hashtags.map((t) => `#${t}`).join(" ")}</span>
               </p>
               <p className="mt-2 text-xs text-neutral-600">📸 {s.photoTip}</p>
               <p className="mt-1 text-xs text-neutral-500">근거: {s.reason}</p>
