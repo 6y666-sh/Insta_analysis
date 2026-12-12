@@ -70,6 +70,8 @@ export function makeGraphPublisher(fetchImpl: typeof fetch = fetch): Publisher {
     } else if (post.media_type === "IMAGE") {
       if (!post.image_url) throw new PublishError("이미지 주소가 없어요", "no_media");
       containerId = await graphPost(`${target.igUserId}/media`, { image_url: post.image_url, caption, access_token: target.accessToken }, fetchImpl);
+      // 사진도 컨테이너 처리가 끝나기 전에 게시하면 "Media ID is not available"(9007)이 나요
+      await waitFinished(containerId, target.accessToken, fetchImpl, 10, 2000);
     } else {
       throw new PublishError("카드뉴스(여러 장) 발행은 아직 지원하지 않아요", "carousel_unsupported");
     }
