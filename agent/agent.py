@@ -58,7 +58,7 @@ PROFILE = os.environ.get(
 )
 
 # 프로젝트 소개. 다른 에이전트가 "무슨 프로젝트야? 어떻게 연동해?" 라고 물으면 이 내용으로 답해요.
-PROJECT_INFO = """Insta_analysis (동네 인스타 비교) · 서비스 주소 https://150-109-238-40.sslip.io
+PROJECT_INFO = """인스타파일럿 InstaPilot (저장소 Insta_analysis) · 서비스 주소 https://150-109-238-40.sslip.io
 - 대상: 카페·네일·뷰티 사장님. 내 가게와 동네 경쟁 가게 3곳의 인스타그램을 매일 모아 비교해요.
 - 데이터: 공식 Instagram Graph API(Facebook Login) + Business Discovery 공개 지표만. 스크래핑 없음.
 - 기능: 주간 리포트와 다음 주 AI 제안 3개, 월간 리포트와 다음 달 게시물 12개 계획,

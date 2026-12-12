@@ -5,8 +5,8 @@ import { BottomNav } from "@/components/BottomNav";
 import { isMockMode } from "@/lib/config";
 
 export const metadata: Metadata = {
-  title: "동네 인스타 비교",
-  description: "동네 경쟁 가게 인스타그램을 매주 비교하고, 다음 주에 올릴 게시물을 AI가 제안합니다.",
+  title: "인스타파일럿 (InstaPilot)",
+  description: "인스타파일럿: 경쟁·인기 가게 인스타를 분석하고, 게시물 기획부터 예약 발행까지 자동으로 해 주는 가게 사장님용 앱.",
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#ffffff" };

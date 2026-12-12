@@ -2,7 +2,7 @@ export function Landing({ error }: { error?: string }) {
   return (
     <div className="space-y-5 pt-6">
       <div>
-        <p className="text-sm font-medium text-blue-700">카페 · 네일 · 뷰티 사장님을 위한</p>
+        <p className="text-sm font-medium text-blue-700">인스타파일럿 · 카페 · 네일 · 뷰티 사장님을 위한</p>
         <h1 className="mt-1 text-2xl font-bold leading-snug text-neutral-900">
           옆 가게 인스타, 이제
           <br />
