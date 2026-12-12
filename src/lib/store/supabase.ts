@@ -119,6 +119,10 @@ export class SupabaseStore implements Store {
     const rows = check(await this.sb.from("content_photos").select("path").eq("account_id", accountId));
     const paths = (rows ?? []).map((r: Row) => r.path as string).filter(Boolean);
     for (let i = 0; i < paths.length; i += 100) await this.sb.storage.from(PHOTO_BUCKET).remove(paths.slice(i, i + 100));
+    // 예약 발행용 이미지 (content_photos 줄 없이 폴더에만 있음)
+    const pub = await this.sb.storage.from(PHOTO_BUCKET).list(`${accountId}/publish`, { limit: 1000 });
+    const pubPaths = (pub.data ?? []).map((f) => `${accountId}/publish/${f.name}`);
+    for (let i = 0; i < pubPaths.length; i += 100) await this.sb.storage.from(PHOTO_BUCKET).remove(pubPaths.slice(i, i + 100));
   }
   async getAccessToken(accountId: string) {
     const data = check(await this.sb.from("accounts").select("access_token_enc").eq("id", accountId).maybeSingle());
@@ -412,6 +416,15 @@ export class SupabaseStore implements Store {
     const dl = await this.sb.storage.from(PHOTO_BUCKET).download(row.path);
     if (dl.error || !dl.data) return null;
     return { mime: row.mime as string, bytes: new Uint8Array(await dl.data.arrayBuffer()) };
+  }
+  /** 비공개 버킷에 두고, 예약 시각 뒤까지 유효한 서명 주소를 만들어요 (인스타 서버가 그 주소로 가져가요) */
+  async savePublishImage(accountId: string, bytes: Uint8Array, expiresInSec: number) {
+    const path = `${accountId}/publish/${crypto.randomUUID()}.jpg`;
+    const up = await this.sb.storage.from(PHOTO_BUCKET).upload(path, bytes, { contentType: "image/jpeg", upsert: false });
+    if (up.error) throw new Error(`발행 이미지 저장 실패: ${up.error.message}`);
+    const signed = await this.sb.storage.from(PHOTO_BUCKET).createSignedUrl(path, Math.round(expiresInSec));
+    if (signed.error || !signed.data?.signedUrl) throw new Error(`발행 이미지 주소 만들기 실패: ${signed.error?.message ?? "주소 없음"}`);
+    return { url: signed.data.signedUrl };
   }
 }
 

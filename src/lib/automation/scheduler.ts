@@ -18,7 +18,20 @@ export interface SchedulerDeps {
   now?: Date;
 }
 
-export async function runPublishScheduler({ publisher, target, now = new Date() }: SchedulerDeps) {
+/** 같은 서버에서 두 번 겹쳐 돌면 같은 카드를 두 번 올릴 수 있어서, 돌고 있으면 건너뛰어요 */
+const lock = globalThis as { __publishRunning?: boolean };
+
+export async function runPublishScheduler(deps: SchedulerDeps) {
+  if (lock.__publishRunning) return { id: "", counts: { ok: 0, warn: 0, bad: 0, stop: 0, skip: 1 }, published: 0, stopped: false, busy: true };
+  lock.__publishRunning = true;
+  try {
+    return await runOnce(deps);
+  } finally {
+    lock.__publishRunning = false;
+  }
+}
+
+async function runOnce({ publisher, target, now = new Date() }: SchedulerDeps) {
   const run = new RunLog("publish", now);
   const stopped = await stopReason();
   if (stopped) {
@@ -84,26 +97,19 @@ export async function nextScheduledAt(): Promise<string | null> {
   return times[0] ?? null;
 }
 
-type Lock = { __autoPublishRunning?: boolean; __autoPublishTicker?: ReturnType<typeof setInterval> };
+type Ticker = { __autoPublishTicker?: ReturnType<typeof setInterval> };
 
 /**
  * 연결된 계정으로 지금 발행할 카드를 발행해요 (승인 직후·자동 예약 타이머·cron이 함께 써요).
- * 같은 서버 안에서 두 번 겹쳐 돌지 않게 잠가요 (겹치면 같은 게시물이 두 번 올라갈 수 있어서).
+ * 겹쳐 실행되면 runPublishScheduler가 잠금으로 건너뛰어요 (busy: true).
  */
 export async function publishDueNow(now = new Date()) {
-  const g = globalThis as Lock;
-  if (g.__autoPublishRunning) return { published: 0, stopped: false, busy: true };
-  g.__autoPublishRunning = true;
-  try {
-    const store = getStore();
-    const accountId = process.env.AUTOMATION_ACCOUNT_ID?.trim() || (await store.listAccountIds())[0];
-    const account = accountId ? await store.getAccount(accountId) : null;
-    const token = account ? await store.getAccessToken(account.id) : null;
-    const r = await runPublishScheduler({ publisher: makeGraphPublisher(), target: account && token ? { igUserId: account.igUserId, accessToken: token } : null, now });
-    return { ...r, busy: false };
-  } finally {
-    g.__autoPublishRunning = false;
-  }
+  const store = getStore();
+  const accountId = process.env.AUTOMATION_ACCOUNT_ID?.trim() || (await store.listAccountIds())[0];
+  const account = accountId ? await store.getAccount(accountId) : null;
+  const token = account ? await store.getAccessToken(account.id) : null;
+  const r = await runPublishScheduler({ publisher: makeGraphPublisher(), target: account && token ? { igUserId: account.igUserId, accessToken: token } : null, now });
+  return { busy: false, ...r };
 }
 
 /**
@@ -111,7 +117,7 @@ export async function publishDueNow(now = new Date()) {
  * 멈춤 파일이 있거나 올릴 카드가 없으면 아무것도 하지 않아요 (실행 기록도 남기지 않음).
  */
 export function startAutoPublishTicker(intervalMs = 60_000) {
-  const g = globalThis as Lock;
+  const g = globalThis as Ticker;
   if (g.__autoPublishTicker) return;
   g.__autoPublishTicker = setInterval(async () => {
     try {

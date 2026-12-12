@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { toBlob } from "html-to-image";
+import { toBlob, toCanvas } from "html-to-image";
 import { SlideView } from "./SlideView";
 import { TEMPLATES, type TemplateId } from "@/lib/design/templates";
 import { THEME_ACCENT } from "@/lib/design/color";
 import { ColorPicker } from "./ColorPicker";
+import { SchedulePanel } from "./SchedulePanel";
+import type { AppSchedule } from "@/lib/automation/app-post";
 import { blanksOf, switchTemplate, type Design, type PhotoPlacement, type Slide } from "@/lib/design/model";
 import { buildDesignAction, reviseSlideAction, saveDesignAction } from "@/app/create/actions";
 import { loadLocalDesignWithPhotos, loadLocalPhotos, photoSrc, saveLocalDesign, saveLocalPhoto } from "@/lib/design/local";
@@ -22,6 +24,11 @@ export interface EditorProps {
   initial: Design | null;
   /** 체험 모드: 사진·완성본을 휴대폰 브라우저에 저장 */
   local?: boolean;
+  /** 예약 올리기: 추천 날짜·시간(KST), 형식, 지금 걸려 있는 예약 */
+  format: "reels" | "carousel" | "photo";
+  date: string;
+  time: string;
+  schedule: AppSchedule | null;
 }
 
 /** 휴대폰 사진을 긴 쪽 1600px JPEG로 줄여서 올려요 (용량·속도) */
@@ -185,6 +192,22 @@ export function Editor(props: EditorProps) {
     } finally {
       setBusy(null);
     }
+  }
+
+  /** 예약 올리기용: 각 장을 실제 크기 JPEG로 (발행 API는 JPEG만 받아요) */
+  async function renderJpegs(): Promise<{ blob: Blob; template: string }[]> {
+    if (!design) return [];
+    const out: { blob: Blob; template: string }[] = [];
+    for (const [i, s] of design.slides.entries()) {
+      const node = exportRefs.current[i];
+      if (!node) continue;
+      const def = TEMPLATES[s.template];
+      const canvas = await toCanvas(node, { width: def.width, height: def.height, pixelRatio: 1, cacheBust: false, backgroundColor: "#ffffff" });
+      const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/jpeg", 0.92));
+      if (!blob) throw new Error("이미지를 만들지 못했어요. 다시 눌러 주세요.");
+      out.push({ blob, template: s.template });
+    }
+    return out;
   }
 
   async function copyCaption() {
@@ -436,6 +459,20 @@ export function Editor(props: EditorProps) {
         )}
         {error && <p className="text-sm text-red-600">{error}</p>}
       </section>
+
+      <SchedulePanel
+        recId={props.recId}
+        format={props.format}
+        date={props.date}
+        time={props.time}
+        caption={props.caption}
+        hashtags={props.hashtags}
+        slideCount={design.slides.length}
+        slideBlanks={blanks}
+        initial={props.schedule}
+        render={renderJpegs}
+        local={local}
+      />
 
       {/* 저장용 실제 크기(1080px) 사본: 화면 밖에 그려 두고 이미지로 바꿔요 */}
       <div aria-hidden style={{ position: "fixed", left: -20000, top: 0, pointerEvents: "none" }}>
