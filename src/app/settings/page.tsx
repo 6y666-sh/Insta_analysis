@@ -19,6 +19,11 @@ export default async function SettingsPage() {
     <div className="space-y-4">
       <PageTitle title="설정" desc="경쟁 가게 관리와 계정 연결" />
 
+      <Link href="/automation" className="block rounded-2xl border border-neutral-200 bg-white p-4 text-sm shadow-sm">
+        <div className="font-semibold text-neutral-900">콘텐츠 자동화 →</div>
+        <div className="mt-0.5 text-xs text-neutral-500">기획·승인 카드·예약 발행·멈춤 상태를 한 화면에서 봐요</div>
+      </Link>
+
       <Card title={`경쟁 가게 (${competitors.length}/${MAX_COMPETITORS})`} subtitle="매일 새벽 3시에 공개 지표를 모아요. 등록한 날부터 그래프가 쌓여요.">
         <ul className="mb-4 divide-y divide-neutral-100">
           {competitors.map((c) => (
