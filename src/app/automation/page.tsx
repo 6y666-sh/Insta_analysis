@@ -44,6 +44,8 @@ export default async function AutomationPage({ searchParams }: { searchParams: P
   const scheduled = cards.filter((c) => c.status === "approved" || c.status === "published" || c.status === "failed").slice(-10).reverse();
   const cum = checkCumulative(state.weekCounts.map((w) => w.counts as ReturnType<typeof countSources>));
   const publishLive = process.env.PUBLISH_ENABLED?.trim().toLowerCase() === "true" && !isMockMode();
+  const autoOn = !process.env.VERCEL && (process.env.AUTO_PUBLISH ?? "").trim().toLowerCase() !== "false";
+  const nextAt = cards.filter((c) => c.status === "approved").map((c) => c.action.post.scheduled_at).sort()[0];
 
   return (
     <div className="space-y-4">
@@ -66,6 +68,11 @@ export default async function AutomationPage({ searchParams }: { searchParams: P
         <Stat label="기준 반응률 (도달 기준)" value={pct(insights?.baseline_median_er)} sub="(좋아요+댓글+저장+공유)/도달 중앙값" />
         <Stat label="최근 4주" value={pct(insights?.verified.er_recent4w)} sub={insights?.verified.trend_shift.note ?? "아직 분석 전"} />
         <Stat label="발행 모드" value={publishLive ? "실제 발행" : "연습(dry run)"} sub={publishLive ? "PUBLISH_ENABLED=true" : "실제 발행은 설정에서 켜요"} />
+        <Stat
+          label="자동 예약 발행"
+          value={autoOn ? "켜짐" : "꺼짐"}
+          sub={autoOn ? (nextAt ? `다음 ${isoToKst(nextAt).date.slice(5)} ${isoToKst(nextAt).time}(KST)` : "1분마다 예약 시각 확인") : process.env.VERCEL ? "Vercel에선 꺼져 있어요 (PC에서 앱을 켜 두세요)" : "AUTO_PUBLISH=false"}
+        />
         <Stat label="최근 4주 비율" value={cum.verifiedShare == null ? "판단 보류" : `검증 ${Math.round(cum.verifiedShare * 100)}%`} sub={`목표 70/20/10 · 다음 탐색: ${state.nextTurn === "trend" ? "트렌드" : "내부"}`} />
       </div>
 
@@ -318,9 +325,17 @@ function ApprovalItem({ card }: { card: ApprovalCard }) {
             <input type="checkbox" name="ack" /> 경고를 확인했어요
           </label>
         )}
+        <label className="flex items-center gap-2">
+          <span className="shrink-0 text-neutral-600">올릴 시각</span>
+          <input type="datetime-local" name="when" defaultValue={`${when.date}T${when.time}`} className="w-full rounded-lg border border-neutral-300 p-1.5" />
+        </label>
+        <p className="text-[11px] text-neutral-500">승인하면 이 시각(한국 시간)에 앱이 자동으로 올려요. 앱 서버가 켜져 있어야 해요.</p>
         <div className="flex gap-2">
           <button name="value" value="approve" className="flex-1 rounded-lg bg-neutral-900 py-2 text-white">
-            승인
+            예약 승인
+          </button>
+          <button name="value" value="approve_now" className="flex-1 rounded-lg bg-blue-600 py-2 text-white">
+            지금 올리기
           </button>
           <button name="value" value="hold" className="flex-1 rounded-lg border border-neutral-300 py-2">
             보류

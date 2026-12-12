@@ -129,7 +129,7 @@ describe("예약 발행 스케줄러 + 멈춤 파일", () => {
 });
 
 describe("발행 API는 AI 도구에서 빠져 있어요", () => {
-  it("publisher를 import하는 파일은 스케줄러·cron 경로뿐", () => {
+  it("publisher를 import하는 파일은 스케줄러뿐", () => {
     const root = path.resolve(import.meta.dirname, "../src");
     const importers: string[] = [];
     const walk = (d: string) => {
@@ -140,7 +140,7 @@ describe("발행 API는 AI 도구에서 빠져 있어요", () => {
       }
     };
     walk(root);
-    expect(importers.sort()).toEqual(["app/api/cron/publish/route.ts", "lib/automation/scheduler.ts"]);
+    expect(importers.sort()).toEqual(["lib/automation/scheduler.ts"]);
   });
 });
 

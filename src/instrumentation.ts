@@ -1,0 +1,13 @@
+/**
+ * 서버가 켜질 때 한 번 실행돼요.
+ * 자동 예약 발행 타이머를 켜서, 승인한 게시물이 예약 시각이 되면 앱이 알아서 올리게 해요.
+ * - Vercel(서버리스)에서는 켜지 않아요: 서버가 계속 떠 있지 않고, 자동화 기록 파일도 남지 않아서예요.
+ * - AUTO_PUBLISH=false 로 끌 수 있어요. 실제 게시는 PUBLISH_ENABLED=true 일 때만 해요(아니면 연습 발행).
+ */
+export async function register() {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  if (process.env.VERCEL) return;
+  if ((process.env.AUTO_PUBLISH ?? "").trim().toLowerCase() === "false") return;
+  const { startAutoPublishTicker } = await import("./lib/automation/scheduler");
+  startAutoPublishTicker();
+}

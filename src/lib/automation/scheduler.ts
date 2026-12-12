@@ -1,6 +1,7 @@
 import { checkContent } from "./checks";
 import type { ApprovalCard } from "./approval";
-import { PublishError, type Publisher, type PublishTarget } from "./publish/publisher";
+import { getStore } from "../store";
+import { PublishError, makeGraphPublisher, type Publisher, type PublishTarget } from "./publish/publisher";
 import { automationStore, RunLog, stopReason, writeStop } from "./storage";
 
 /**
@@ -70,4 +71,55 @@ export async function runPublishScheduler({ publisher, target, now = new Date() 
   await automationStore.saveState(state);
   if (!due.length) await run.log("publish", "skip", ["예약 시각이 된 승인 항목 없음"]);
   return { ...(await run.finish(stopBecause)), published, stopped: !!stopBecause };
+}
+
+/** 예약 시각이 된 승인 카드가 있는지 (실행 기록을 남기지 않고 가볍게 확인) */
+export async function hasDueCards(now = new Date()): Promise<boolean> {
+  return (await automationStore.listCards()).some((c) => c.status === "approved" && Date.parse(c.action.post.scheduled_at) <= now.getTime());
+}
+
+/** 다음 자동 발행 예정 시각 (승인됐지만 아직 시각이 안 된 카드 중 가장 빠른 것) */
+export async function nextScheduledAt(): Promise<string | null> {
+  const times = (await automationStore.listCards()).filter((c) => c.status === "approved").map((c) => c.action.post.scheduled_at).sort();
+  return times[0] ?? null;
+}
+
+type Lock = { __autoPublishRunning?: boolean; __autoPublishTicker?: ReturnType<typeof setInterval> };
+
+/**
+ * 연결된 계정으로 지금 발행할 카드를 발행해요 (승인 직후·자동 예약 타이머·cron이 함께 써요).
+ * 같은 서버 안에서 두 번 겹쳐 돌지 않게 잠가요 (겹치면 같은 게시물이 두 번 올라갈 수 있어서).
+ */
+export async function publishDueNow(now = new Date()) {
+  const g = globalThis as Lock;
+  if (g.__autoPublishRunning) return { published: 0, stopped: false, busy: true };
+  g.__autoPublishRunning = true;
+  try {
+    const store = getStore();
+    const accountId = process.env.AUTOMATION_ACCOUNT_ID?.trim() || (await store.listAccountIds())[0];
+    const account = accountId ? await store.getAccount(accountId) : null;
+    const token = account ? await store.getAccessToken(account.id) : null;
+    const r = await runPublishScheduler({ publisher: makeGraphPublisher(), target: account && token ? { igUserId: account.igUserId, accessToken: token } : null, now });
+    return { ...r, busy: false };
+  } finally {
+    g.__autoPublishRunning = false;
+  }
+}
+
+/**
+ * 자동 예약 타이머: 앱 서버가 켜져 있는 동안 1분마다 예약 시각이 된 승인 카드를 올려요.
+ * 멈춤 파일이 있거나 올릴 카드가 없으면 아무것도 하지 않아요 (실행 기록도 남기지 않음).
+ */
+export function startAutoPublishTicker(intervalMs = 60_000) {
+  const g = globalThis as Lock;
+  if (g.__autoPublishTicker) return;
+  g.__autoPublishTicker = setInterval(async () => {
+    try {
+      if ((await stopReason()) || !(await hasDueCards())) return;
+      const r = await publishDueNow();
+      if (!r.busy) console.log(`[자동 발행] ${r.published}개 올림${r.stopped ? " · 멈춤" : ""}`);
+    } catch (e) {
+      console.error("[자동 발행] 오류", e);
+    }
+  }, intervalMs);
 }
