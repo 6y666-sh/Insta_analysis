@@ -14,3 +14,6 @@ export function nextColorSlot(used: number[]): number {
 export function colorFor(index: number): string {
   return SERIES_COLORS[index % SERIES_COLORS.length];
 }
+
+/** 업종 인기 가게(경쟁 비교 화면에 함께 보여 주는 계정) 색 — 내 가게·경쟁 가게 색과 겹치지 않게 */
+export const POPULAR_COLORS = ["#8e5bd6", "#d6457a", "#6b7a8f"];

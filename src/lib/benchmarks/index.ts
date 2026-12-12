@@ -3,7 +3,8 @@ import { getStore } from "../store";
 import { addDays, kstDate, weekStartOf } from "../dates";
 import { computeMyStats, computePatterns, type CategoryPatterns, type MyStats } from "./patterns";
 import { generateStrategy } from "./strategy";
-import { latestFollowers } from "../analytics";
+import { average, engagementRate, latestFollowers } from "../analytics";
+import type { Benchmark, DailySnapshot, Post } from "../types";
 
 export const BENCHMARK_DAYS = 30;
 
@@ -41,4 +42,36 @@ export async function getOrCreateStrategy(account: Account, category: Category, 
   const strategy = await generateStrategy(patterns, me, category, weekStart);
   await store.saveStrategy(account.id, strategy);
   return strategy;
+}
+
+export interface PopularShop {
+  benchmark: Benchmark;
+  snapshots: DailySnapshot[];
+  posts: Post[];
+  followers: number;
+  /** 최근 게시물 평균 참여율 (팔로워 대비) */
+  avgEngagementRate: number;
+}
+
+/**
+ * 경쟁 비교 화면에 함께 보여 줄 업종 인기 가게.
+ * 최근 30일 게시물이 3개 이상인 활성 계정 중 평균 참여율이 높은 순으로 n곳.
+ */
+export async function loadPopularShops(category: Category, n = 3, now = new Date()): Promise<PopularShop[]> {
+  const store = getStore();
+  const sinceDay = addDays(kstDate(now), -BENCHMARK_DAYS);
+  const sinceIso = new Date(now.getTime() - BENCHMARK_DAYS * 86400000).toISOString();
+  const list = (await store.listBenchmarks(category)).filter((b) => b.status === "active");
+  const shops = await Promise.all(
+    list.map(async (benchmark) => {
+      const [snapshots, posts] = await Promise.all([store.getBenchmarkSnapshots(benchmark.id, sinceDay), store.getBenchmarkPosts(benchmark.id, sinceIso)]);
+      const followers = latestFollowers(snapshots);
+      const avgEngagementRate = average(posts.map((p) => engagementRate(p, followers))) ?? 0;
+      return { benchmark, snapshots, posts, followers, avgEngagementRate };
+    }),
+  );
+  return shops
+    .filter((s) => s.posts.length >= 3 && s.followers > 0)
+    .sort((a, b) => b.avgEngagementRate - a.avgEngagementRate)
+    .slice(0, n);
 }

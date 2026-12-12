@@ -279,7 +279,7 @@ function withCopyNote(d: ContentDraft, item: ContentPlanItem): ContentDraft {
   return { ...d, copyNote: `근거 게시물과 겹치는 표현 검사 ${c.tooSimilar ? "주의" : "통과"} (겹침 ${Math.round(c.ratio * 100)}%)` };
 }
 
-const DraftSchema = z.object({
+export const DraftSchema = z.object({
   firstLine: z.string().describe("캡션 첫 줄, 25자 안팎, 눌러 보고 싶게"),
   caption: z.string().describe("첫 줄을 포함한 캡션 전체 3~5줄, 해시태그 제외"),
   hashtags: z.array(z.string()).describe("# 없이, 8~15개"),
@@ -291,7 +291,7 @@ const DraftSchema = z.object({
   slides: z.array(z.string()).nullable().describe("카드뉴스일 때만 장별 내용 4~7개, 아니면 null"),
 });
 
-const SYSTEM = `당신은 동네 소상공인(카페·네일숍·뷰티숍) 사장님이 직접 쓰는 인스타 콘텐츠 제작 도구입니다.
+export const DRAFT_SYSTEM = `당신은 동네 소상공인(카페·네일숍·뷰티숍) 사장님이 직접 쓰는 인스타 콘텐츠 제작 도구입니다.
 이번 달 게시물 계획 하나와 그 계획이 따르는 "공식"(같은 업종 잘된 게시물의 구성)을 받아, 사장님이 바로 찍고 올릴 수 있는 게시물 초안을 만듭니다.
 
 반드시 지킬 것:
@@ -303,9 +303,9 @@ const SYSTEM = `당신은 동네 소상공인(카페·네일숍·뷰티숍) 사�
 - 촬영 목록과 릴스 대본은 휴대폰 하나로 혼자 따라 할 수 있게 구체적으로 씁니다.
 - 촬영 목록 같은 사장님께 드리는 안내는 쉬운 한국어 존댓말로 씁니다.`;
 
-async function callClaude(item: ContentPlanItem, ctx: DraftContext, feedback?: string) {
-  const client = new Anthropic();
-  const payload = {
+/** 초안 요청에 넣는 입력 (모델 비교 스크립트도 같은 입력을 써요) */
+export function draftPayload(item: ContentPlanItem, ctx: DraftContext) {
+  return {
     업종: CATEGORY_LABEL[ctx.category],
     가게: ctx.storeName,
     말투참고: ctx.myFirstLines,
@@ -327,10 +327,15 @@ async function callClaude(item: ContentPlanItem, ctx: DraftContext, feedback?: s
     공식: item.formulaName ? { 이름: item.formulaName, 구성순서: item.steps ?? [] } : null,
     근거게시물: refsOf(item).map((r) => ({ 설명: r.label, 캡션: r.caption.slice(0, 500) })),
   };
+}
+
+async function callClaude(item: ContentPlanItem, ctx: DraftContext, feedback?: string) {
+  const client = new Anthropic();
+  const payload = draftPayload(item, ctx);
   const response = await client.beta.messages.parse({
     model: AI_MODEL,
     max_tokens: 16000,
-    system: SYSTEM,
+    system: DRAFT_SYSTEM,
     output_config: { effort: "medium", format: betaZodOutputFormat(DraftSchema) },
     messages: [{ role: "user", content: `${JSON.stringify(payload)}${feedback ? `\n\n${feedback}` : ""}` }],
   });
