@@ -281,8 +281,8 @@ function withCopyNote(d: ContentDraft, item: ContentPlanItem): ContentDraft {
 const DraftSchema = z.object({
   firstLine: z.string().describe("캡션 첫 줄, 25자 안팎, 눌러 보고 싶게"),
   caption: z.string().describe("첫 줄을 포함한 캡션 전체 3~5줄, 해시태그 제외"),
-  hashtags: z.array(z.string()).min(8).max(15).describe("# 없이"),
-  shotList: z.array(z.string()).min(3).max(6).describe("휴대폰으로 따라 찍을 촬영 목록"),
+  hashtags: z.array(z.string()).describe("# 없이, 8~15개"),
+  shotList: z.array(z.string()).describe("휴대폰으로 따라 찍을 촬영 목록, 3~6개"),
   reelScript: z
     .array(z.object({ time: z.string().describe("예: 0~2초"), scene: z.string(), subtitle: z.string().describe("화면 자막, 없으면 빈 문자열") }))
     .nullable()
@@ -346,8 +346,11 @@ function fromAi(item: ContentPlanItem, out: z.infer<typeof DraftSchema>, ctx: Dr
     createdAt: new Date().toISOString(),
     firstLine: applyStyle(out.firstLine, ctx.profile),
     caption: applyStyle(out.caption, ctx.profile),
-    hashtags: out.hashtags.map((t) => t.replace(/^#/, "")).filter((t) => !(ctx.profile?.bannedWords ?? []).some((w) => w && t.includes(w))),
-    shotList: out.shotList,
+    // 구조화 출력은 배열 개수를 강제하지 않아서, 개수는 여기서 맞춰요 (모자라면 규칙 태그로 채우고 15개로 자름)
+    hashtags: [...new Set([...out.hashtags.map((t) => t.replace(/^#/, "").trim()).filter(Boolean), ...ruleHashtags(item, ctx)])]
+      .filter((t) => !(ctx.profile?.bannedWords ?? []).some((w) => w && t.includes(w)))
+      .slice(0, Math.max(8, Math.min(15, out.hashtags.length))),
+    shotList: out.shotList.length >= 3 ? out.shotList.slice(0, 6) : [...out.shotList, ...ruleShotList(item, ctx.category)].slice(0, 6),
     reelScript: item.contentType === "reels" ? out.reelScript : null,
     slides: item.contentType === "carousel" ? out.slides : null,
     copyNote: "",
