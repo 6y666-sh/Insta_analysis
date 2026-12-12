@@ -1,3 +1,4 @@
+import { AI_MODEL } from "@/lib/config";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
@@ -153,11 +154,9 @@ async function refineWithAi(formulas: Formula[], category: Category): Promise<Fo
       })),
     };
     const response = await client.beta.messages.parse({
-      model: process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5-5",
+      model: AI_MODEL,
       max_tokens: 16000,
       system: SYSTEM,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
       output_config: { effort: "medium", format: betaZodOutputFormat(RefineSchema) },
       messages: [{ role: "user", content: JSON.stringify(payload) }],
     });

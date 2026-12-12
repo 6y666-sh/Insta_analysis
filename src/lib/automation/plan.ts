@@ -1,3 +1,4 @@
+import { AI_MODEL } from "@/lib/config";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
@@ -213,11 +214,9 @@ export type PlanGenerator = (prompt: { system: string; user: string }) => Promis
 export const claudeGenerator: PlanGenerator = async ({ system, user }) => {
   const client = new Anthropic();
   const response = await client.beta.messages.parse({
-    model: process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5-5",
+    model: AI_MODEL,
     max_tokens: 8000,
     system,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
     output_config: { effort: "medium", format: betaZodOutputFormat(CalendarSchema) },
     messages: [{ role: "user", content: user }],
   });

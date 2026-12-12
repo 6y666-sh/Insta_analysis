@@ -1,3 +1,4 @@
+import { AI_MODEL } from "@/lib/config";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
@@ -28,11 +29,9 @@ export async function reviseTexts(template: TemplateId, texts: Record<string, st
     const tone = TONES[normalizeTone(profile?.tone)];
     const fields = TEMPLATES[template].fields.map((f) => ({ key: f.key, 설명: f.label, max: f.max, 지금: texts[f.key] ?? "" }));
     const response = await new Anthropic().beta.messages.parse({
-      model: process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5-5",
+      model: AI_MODEL,
       max_tokens: 4000,
       system: SYSTEM,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
       output_config: { effort: "low", format: betaZodOutputFormat(ReviseSchema) },
       messages: [{ role: "user", content: JSON.stringify({ 요청: clean, 말투: { 이름: tone.label, 설명: tone.guide }, 쓰면안되는말: profile?.bannedWords ?? [], 칸: fields }) }],
     });

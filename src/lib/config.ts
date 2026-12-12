@@ -30,3 +30,6 @@ export function aiEnabled(): boolean {
   if (!process.env.ANTHROPIC_API_KEY) return false;
   return !isMockMode() || process.env.MOCK_AI === "true";
 }
+
+/** 앱의 모든 AI 호출에 쓰는 모델. 사용자 요청(2026-12-12)으로 Haiku만 사용해요. */
+export const AI_MODEL = "claude-haiku-5-5";
