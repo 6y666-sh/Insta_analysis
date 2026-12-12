@@ -11,6 +11,8 @@ import { enrich, fromMyPosts, hashtagStats, pivotWeekdayHour } from "@/lib/autom
 import { checkCumulative, countSources } from "@/lib/automation/plan";
 import { SCORE_BANDS } from "@/lib/automation/score";
 import { automationStore, listRuns, stopReason } from "@/lib/automation/storage";
+import { loadExternalInsights } from "@/lib/automation/external";
+import Link from "next/link";
 import { clearStopAction, decideCardAction, editCardAction, runPlanAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +32,14 @@ export default async function AutomationPage({ searchParams }: { searchParams: P
   const heat = pivotWeekdayHour(rows);
   const maxHeat = Math.max(0, ...Object.values(heat).flatMap((r) => Object.values(r).map((c) => c.median)));
   const tags = hashtagStats(rows, 5).slice(0, 12);
-  const [insights, cards, stop, runs, state] = await Promise.all([automationStore.latestInsights(), automationStore.listCards(), stopReason(), listRuns(5), automationStore.getState()]);
+  const [insights, cards, stop, runs, state, ext] = await Promise.all([
+    automationStore.latestInsights(),
+    automationStore.listCards(),
+    stopReason(),
+    listRuns(5),
+    automationStore.getState(),
+    loadExternalInsights(account),
+  ]);
   const pending = cards.filter((c) => c.status === "pending" || c.status === "held");
   const scheduled = cards.filter((c) => c.status === "approved" || c.status === "published" || c.status === "failed").slice(-10).reverse();
   const cum = checkCumulative(state.weekCounts.map((w) => w.counts as ReturnType<typeof countSources>));
@@ -68,6 +77,64 @@ export default async function AutomationPage({ searchParams }: { searchParams: P
 
       <Card title={`승인 대기 (${pending.length})`} subtitle={SCORE_BANDS.map((b) => `${b.min}점↑ ${b.label}`).join(" · ")}>
         {pending.length === 0 ? <Empty>승인할 카드가 없어요.</Empty> : <ul className="space-y-4">{pending.map((c) => <ApprovalItem key={c.id} card={c} />)}</ul>}
+      </Card>
+
+      <Card title="경쟁 가게 · 인기 가게 분석" subtitle={`최근 ${ext.window_days}일 · 남의 계정은 도달을 볼 수 없어서 "그 계정 평소 대비 몇 배 반응"으로 비교해요`}>
+        {ext.accounts.length === 0 ? (
+          <Empty>
+            분석할 계정이 없어요. <Link href="/settings" className="underline">설정</Link>에서 경쟁 가게를 등록하거나, 업종 인기 가게 목록(benchmarks)을 넣어 주세요.
+          </Empty>
+        ) : (
+          <div className="space-y-4">
+            <table className="w-full text-left text-xs">
+              <thead className="text-neutral-500">
+                <tr>
+                  <th>계정</th>
+                  <th>구분</th>
+                  <th>팔로워</th>
+                  <th>주당</th>
+                  <th>100명당 반응</th>
+                  <th>잘되는 형식</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ext.accounts.map((a) => (
+                  <tr key={`${a.kind}-${a.username}`} className="border-t border-neutral-100">
+                    <td className="py-1">@{a.username}</td>
+                    <td>{a.kind === "competitor" ? "경쟁" : "인기"}</td>
+                    <td>{a.followers?.toLocaleString() ?? "-"}</td>
+                    <td>{a.posts_per_week}개</td>
+                    <td>{a.per100 ?? "-"}</td>
+                    <td>{a.analyzed ? (a.best_type ? CONTENT_TYPE_LABEL[a.best_type] : "-") : "수집 전"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {ext.type_rel.length > 0 && (
+              <HBars bars={ext.type_rel.map((t) => ({ label: CONTENT_TYPE_LABEL[t.type], value: t.rel_median, display: `평소의 ${t.rel_median.toFixed(2)}배 · ${t.count}개`, color: colorFor(1) }))} />
+            )}
+            <p className="text-xs text-neutral-600">
+              반응 좋은 시간대: {ext.best_hours.map((h) => `${Number(h.slice(0, 2))}~${Number(h.slice(3))}시`).join(", ") || "-"}
+              <br />
+              반응 좋은 해시태그: {ext.top_hashtags.map((t) => `#${t}`).join(" ") || "-"}
+            </p>
+            {ext.hits.length > 0 && (
+              <div>
+                <div className="mb-1 text-xs font-semibold text-neutral-800">평소의 2배 이상 터진 게시물</div>
+                <ul className="space-y-1 text-xs">
+                  {ext.hits.map((h) => (
+                    <li key={h.permalink}>
+                      <a href={h.permalink} target="_blank" rel="noreferrer" className="underline">
+                        @{h.username}
+                      </a>{" "}
+                      · {CONTENT_TYPE_LABEL[h.type]} · {h.weekday} {Number(h.hour.slice(0, 2))}시 · <b>{h.rel}배</b> — {h.first_line}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
       </Card>
 
       <Card title="요일 × 시간대 반응률" subtitle="최근 12주 · 도달 100 이상 게시물 · 중앙값 (진할수록 높음)">

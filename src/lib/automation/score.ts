@@ -23,11 +23,15 @@ export function scorePlanPost(post: PlanPost, ins: InsightsJson, trends: TrendIt
   let score = 4;
   const reasons: string[] = [];
   const hour = Number(post.time.split(":")[0]);
-  const inBest = ins.verified.best_hours.some((b) => {
+  // 내 데이터가 없으면 경쟁·인기 가게 기준으로 봐요
+  const bestType = ins.verified.best_type ?? ins.external?.best_type ?? null;
+  const bestHours = ins.verified.best_hours.length ? ins.verified.best_hours : (ins.external?.best_hours ?? []);
+  const topTags = ins.verified.top_hashtags.length ? ins.verified.top_hashtags : (ins.external?.top_hashtags ?? []);
+  const inBest = bestHours.some((b) => {
     const [s, e] = b.split("-").map(Number);
     return hour >= s && hour < e;
   });
-  if (post.type === ins.verified.best_type) {
+  if (bestType && post.type === bestType) {
     score += 2;
     reasons.push("검증된 형식");
   }
@@ -35,7 +39,7 @@ export function scorePlanPost(post: PlanPost, ins: InsightsJson, trends: TrendIt
     score += 2;
     reasons.push("검증된 시간대");
   }
-  if (post.hashtags.some((t) => ins.verified.top_hashtags.includes(t))) {
+  if (post.hashtags.some((t) => topTags.includes(t))) {
     score += 1;
     reasons.push("반응 좋은 해시태그");
   }

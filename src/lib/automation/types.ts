@@ -78,6 +78,31 @@ export interface InsightsJson {
   used_topics: string[];
   /** 지시문처럼 보여서 뺀 문장 수 */
   excluded_injection: number;
+  /** 경쟁 가게 + 업종 인기 가게 분석 (내 데이터가 적을 때 기획 근거) */
+  external?: ExternalInsights | null;
+}
+
+/** 외부 계정 분석. rel = 그 계정 평소(중앙값) 대비 몇 배 반응 */
+export interface ExternalInsights {
+  window_days: number;
+  accounts: {
+    username: string;
+    kind: "competitor" | "benchmark";
+    followers: number | null;
+    posts: number;
+    posts_per_week: number;
+    /** 팔로워 100명당 게시물 1개 평균 반응(좋아요+댓글) */
+    per100: number | null;
+    best_type: ContentType | null;
+    analyzed: boolean;
+  }[];
+  best_type: ContentType | null;
+  type_rel: { type: ContentType; rel_median: number; count: number }[];
+  best_hours: string[];
+  top_hashtags: string[];
+  heat: { type: string; weekday: string; hour: string; rel_median: number; count: number }[];
+  /** 평소의 2배 이상 반응을 받은 게시물 */
+  hits: { username: string; kind: "competitor" | "benchmark"; type: ContentType; hour: string; weekday: string; rel: number; first_line: string; permalink: string }[];
 }
 
 /** 외부 트렌드 후보 (tmr 형식) */

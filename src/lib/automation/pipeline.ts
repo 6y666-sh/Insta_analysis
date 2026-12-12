@@ -13,6 +13,7 @@ import { scorePlanPost } from "./score";
 import { automationStore, RunLog, stopReason, writeStop } from "./storage";
 import { filterTrends } from "./trends";
 import { loadTrends } from "./trend-source";
+import { loadExternalInsights } from "./external";
 
 /** 하드 위반으로 막힌 초안이 같은 이유로 이만큼 나오면 멈춰요 */
 export const SAME_BLOCK_LIMIT = 3;
@@ -52,12 +53,20 @@ export async function runWeeklyAutomation(account: Account, { now = new Date(), 
     usedTopics: cards.map((c) => c.plan.topic),
     excludedInjection: trendFilter.excludedInjection,
   });
+  // 경쟁 가게 + 업종 인기 가게 분석 (내 게시물이 적을 때 기획 근거)
+  insights.external = await loadExternalInsights(account, now);
   await automationStore.saveInsights(insights);
+  await run.log("external", insights.external.accounts.some((a) => a.analyzed) ? "ok" : "warn", [
+    `경쟁 가게 ${insights.external.accounts.filter((a) => a.kind === "competitor").length}곳 · 인기 가게 ${insights.external.accounts.filter((a) => a.kind === "benchmark").length}곳`,
+    `잘되는 형식 ${insights.external.best_type ?? "-"} · 시간대 ${insights.external.best_hours.join("/") || "-"}`,
+  ]);
   await run.log("insights", "ok", [`기준 반응률 ${insights.baseline_median_er?.toFixed(4) ?? "-"}`, `트렌드 ${trendFilter.forExploration.length}개`, `지시문 제외 ${trendFilter.excludedInjection}건`]);
 
   // 5. 기획
   const state = await automationStore.getState();
-  const allowed = [...new Set([...posts.flatMap((p) => p.hashtags), ...trendFilter.forExploration.map((t) => normalizeTag(t.name.replace(/\s+/g, "")))])];
+  const allowed = [
+    ...new Set([...posts.flatMap((p) => p.hashtags), ...(insights.external?.top_hashtags ?? []), ...trendFilter.forExploration.map((t) => normalizeTag(t.name.replace(/\s+/g, "")))]),
+  ];
   const ctx: PlanContext = { weekStart: week, nPosts, insights, trends: trendFilter, allowedHashtags: allowed, turn: state.nextTurn };
   const plan = await planWeek(ctx);
   for (const r of plan.rounds) {

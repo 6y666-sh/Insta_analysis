@@ -5,7 +5,8 @@ import { graphGet } from "./graph";
  * 기획안의 MVP 권한. 심사 전에는 앱에 테스터로 등록된 계정만 로그인할 수 있습니다.
  * business_management: 비즈니스 포트폴리오가 가진 페이지는 이 권한이 없으면 me/accounts에 나오지 않습니다.
  */
-export const SCOPES = ["instagram_basic", "instagram_manage_insights", "pages_show_list", "pages_read_engagement", "business_management"];
+/** instagram_content_publish: 승인한 카드를 스케줄러가 발행할 때 필요 (개발 모드에서는 앱 역할 계정만, 공개 전 심사 필요) */
+export const SCOPES = ["instagram_basic", "instagram_manage_insights", "pages_show_list", "pages_read_engagement", "business_management", "instagram_content_publish"];
 
 export function redirectUri(): string {
   return `${appUrl()}/api/auth/facebook/callback`;

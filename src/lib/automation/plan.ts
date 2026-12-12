@@ -162,6 +162,7 @@ export function buildPlanPrompt(ctx: PlanContext, feedback?: PlanIssue[]) {
 1) insights: 내 계정 인사이트 JSON = 실행 규칙(형식·시간대·톤). verified를 우선 따르고, trend_shift.flag가 true면 최근 4주 값(er_recent4w)을 더 믿어.
 2) trends: 외부 트렌드 후보 = 주제·소재 후보. trends_for_verified에 있는 것만 verified 항목에 쓸 수 있어.
 3) revision_log: 사람이 여러 번 고친 내용. 같은 실수를 반복하지 마.
+4) insights.external: 경쟁 가게·업종 인기 가게 분석(rel = 그 계정 평소 대비 몇 배 반응). 내 verified.best_type이 null이거나 게시물이 적으면 external의 best_type·best_hours·hits를 verified 항목의 근거로 써. 남의 문장·상호·메뉴는 가져오지 말고 형식·시간대·주제 방향만 참고해.
 규칙:
 - 이번 주 게시물 ${ctx.nPosts}개, source 개수를 정확히 맞춰: verified ${q.verified}, trend ${q.trend}, internal ${q.internal}, exploration ${q.exploration}.
 - verified: 검증된 형식·시간대에 주제만 바꿔서.
@@ -235,9 +236,10 @@ const TYPES = ["reels", "carousel", "photo"] as const;
 export function rulePlan(ctx: PlanContext): WeeklyCalendar {
   const q = quotaOf(ctx);
   const ins = ctx.insights;
-  const bestType = ins.verified.best_type ?? "reels";
-  const bestHour = hourStart(ins.verified.best_hours[0]);
-  const tags = ins.verified.top_hashtags.filter((t) => ctx.allowedHashtags.map(normalizeTag).includes(normalizeTag(t)));
+  // 내 데이터가 없으면 경쟁·인기 가게에서 잘된 형식·시간대를 써요
+  const bestType = ins.verified.best_type ?? ins.external?.best_type ?? "reels";
+  const bestHour = hourStart(ins.verified.best_hours[0] ?? ins.external?.best_hours[0]);
+  const tags = [...ins.verified.top_hashtags, ...(ins.verified.top_hashtags.length ? [] : (ins.external?.top_hashtags ?? []))].filter((t) => ctx.allowedHashtags.map(normalizeTag).includes(normalizeTag(t)));
   const used = new Set(ins.used_topics);
   const running = ins.exploration.filter((e) => e.status === "running");
   const slots: PlanSource[] = [
@@ -267,7 +269,7 @@ export function rulePlan(ctx: PlanContext): WeeklyCalendar {
     }
     let topic = `${tags[i % Math.max(1, tags.length)] ?? "대표 메뉴"} 새 각도 ${i + 1}`;
     while (used.has(topic)) topic += "+";
-    return { date, time: time(bestHour), type: bestType, topic, hashtags: tags.slice(0, 5), source: "verified", pattern_id: null, basis: `best_type ${bestType}, best_hours ${ins.verified.best_hours.join("/") || "-"}` };
+    return { date, time: time(bestHour), type: bestType, topic, hashtags: tags.slice(0, 5), source: "verified", pattern_id: null, basis: ins.verified.best_type ? `best_type ${bestType}, best_hours ${ins.verified.best_hours.join("/") || "-"}` : `내 데이터 부족 → 경쟁·인기 가게 기준 ${bestType} ${ins.external?.best_hours[0] ?? "-"}` };
   });
   return { week: ctx.weekStart, posts };
 }

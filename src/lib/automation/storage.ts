@@ -16,7 +16,9 @@ import type { EditRecord, InsightsJson } from "./types";
  */
 
 export function dataDir(): string {
-  return path.resolve(process.env.AUTOMATION_DATA_DIR ?? "automation-data");
+  const dir = process.env.AUTOMATION_DATA_DIR?.trim() || "automation-data";
+  // turbopackIgnore: 빌드가 이 경로 때문에 프로젝트 전체를 서버 번들로 추적하지 않게
+  return path.isAbsolute(dir) ? dir : path.join(/* turbopackIgnore: true */ process.cwd(), dir);
 }
 
 const p = (...parts: string[]) => path.join(dataDir(), ...parts);

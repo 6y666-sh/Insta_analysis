@@ -101,7 +101,8 @@ export function daysAgo(n: number): string {
 
 async function collectorAccount(): Promise<{ account: Account; token: string } | null> {
   const store = getStore();
-  const collectorId = process.env.BENCHMARK_COLLECTOR_ACCOUNT_ID ?? (await store.listAccountIds())[0];
+  // 빈 문자열(BENCHMARK_COLLECTOR_ACCOUNT_ID=)도 "없음"으로 보고 첫 연결 계정을 써요
+  const collectorId = process.env.BENCHMARK_COLLECTOR_ACCOUNT_ID?.trim() || (await store.listAccountIds())[0];
   if (!collectorId) return null;
   const account = await store.getAccount(collectorId);
   const token = account ? await store.getAccessToken(account.id) : null;
