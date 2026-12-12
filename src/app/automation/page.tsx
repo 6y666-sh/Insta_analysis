@@ -1,3 +1,4 @@
+import { isMockMode } from "@/lib/config";
 import { requireAccount } from "@/lib/guard";
 import { loadAccountData } from "@/lib/data";
 import { kstDate } from "@/lib/dates";
@@ -33,7 +34,7 @@ export default async function AutomationPage({ searchParams }: { searchParams: P
   const pending = cards.filter((c) => c.status === "pending" || c.status === "held");
   const scheduled = cards.filter((c) => c.status === "approved" || c.status === "published" || c.status === "failed").slice(-10).reverse();
   const cum = checkCumulative(state.weekCounts.map((w) => w.counts as ReturnType<typeof countSources>));
-  const publishLive = process.env.PUBLISH_ENABLED === "true" && process.env.MOCK_MODE === "false";
+  const publishLive = process.env.PUBLISH_ENABLED?.trim().toLowerCase() === "true" && !isMockMode();
 
   return (
     <div className="space-y-4">

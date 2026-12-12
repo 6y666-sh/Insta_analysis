@@ -3,7 +3,7 @@
  * 실제 Meta·Supabase 키 없이도 모든 화면을 예시 데이터로 볼 수 있게 하기 위함입니다.
  */
 export function isMockMode(): boolean {
-  return process.env.MOCK_MODE !== "false";
+  return (process.env.MOCK_MODE ?? "").trim().toLowerCase() !== "false";
 }
 
 export const MAX_COMPETITORS = 3;

@@ -25,7 +25,7 @@ export interface PublishTarget {
 export type Publisher = (target: PublishTarget, post: PublishPayload) => Promise<{ media_id: string; dry_run: boolean }>;
 
 export function publishEnabled(): boolean {
-  return process.env.PUBLISH_ENABLED === "true" && !isMockMode();
+  return process.env.PUBLISH_ENABLED?.trim().toLowerCase() === "true" && !isMockMode();
 }
 
 export function captionWithTags(post: PublishPayload): string {
