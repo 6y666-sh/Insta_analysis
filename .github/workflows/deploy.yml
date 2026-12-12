@@ -1,5 +1,6 @@
 # Deploy: main에 푸시(또는 수동 실행)하면 SSH로 서버에 들어가 최신 코드로 다시 띄워요.
 # 필요한 Secrets: SSH_HOST, SSH_USER, SSH_PRIVATE_KEY (값은 GitHub Settings > Secrets에만)
+# 서버 준비: ~/.ssh/deploy_key 공개키를 저장소 Settings > Deploy keys에 읽기 전용으로 등록
 name: Deploy
 
 on:
@@ -30,9 +31,11 @@ jobs:
             set -e
             cd ~
             if [ ! -d Insta_analysis/.git ]; then
-              git clone https://github.com/${{ github.repository }}.git Insta_analysis
+              # 서버의 Deploy key(~/.ssh/deploy_key, 읽기 전용)로 받아요. 저장소가 비공개여도 됨
+              git clone git@github.com:${{ github.repository }}.git Insta_analysis
             fi
             cd Insta_analysis
+            git remote set-url origin git@github.com:${{ github.repository }}.git
             git fetch origin main
             git reset --hard origin/main
             docker compose up -d --build
