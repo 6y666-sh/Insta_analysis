@@ -26,6 +26,8 @@ export interface PublishPayload {
   /** 예약 시각 ISO (KST 입력을 UTC로 저장) */
   scheduled_at: string;
   image_url: string | null;
+  /** 카드뉴스 각 장 주소 (2~10장). 비면 image_url 한 장 */
+  image_urls?: string[] | null;
   image: ImageSpec | null;
   video_url: string | null;
 }

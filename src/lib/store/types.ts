@@ -91,4 +91,7 @@ export interface Store {
   // 사장님이 올린 사진 (본인만 볼 수 있음)
   savePhoto(accountId: string, photo: { mime: string; bytes: Uint8Array }): Promise<{ id: string }>;
   getPhoto(accountId: string, photoId: string): Promise<{ mime: string; bytes: Uint8Array } | null>;
+
+  // 예약 발행할 완성 이미지(JPEG). 인스타 서버가 가져갈 수 있게 기한이 있는 주소를 돌려줘요
+  savePublishImage(accountId: string, bytes: Uint8Array, expiresInSec: number): Promise<{ url: string }>;
 }

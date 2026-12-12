@@ -52,10 +52,10 @@ async function waitFinished(containerId: string, token: string, fetchImpl: typeo
     url.searchParams.set("access_token", token);
     const body = (await (await fetchImpl(url)).json()) as { status_code?: string };
     if (body.status_code === "FINISHED") return;
-    if (body.status_code === "ERROR" || body.status_code === "EXPIRED") throw new PublishError(`영상 처리 실패 (${body.status_code})`, "container_error");
+    if (body.status_code === "ERROR" || body.status_code === "EXPIRED") throw new PublishError(`미디어 처리 실패 (${body.status_code})`, "container_error");
     await new Promise((r) => setTimeout(r, delayMs));
   }
-  throw new PublishError("영상 처리가 오래 걸려요", "container_timeout");
+  throw new PublishError("미디어 처리가 오래 걸려요", "container_timeout");
 }
 
 export function makeGraphPublisher(fetchImpl: typeof fetch = fetch): Publisher {
@@ -73,7 +73,22 @@ export function makeGraphPublisher(fetchImpl: typeof fetch = fetch): Publisher {
       // 사진도 컨테이너 처리가 끝나기 전에 게시하면 "Media ID is not available"(9007)이 나요
       await waitFinished(containerId, target.accessToken, fetchImpl, 10, 2000);
     } else {
-      throw new PublishError("카드뉴스(여러 장) 발행은 아직 지원하지 않아요", "carousel_unsupported");
+      // 카드뉴스: 장마다 컨테이너(is_carousel_item) → 묶음 컨테이너(CAROUSEL) → 게시. 2~10장
+      const urls = (post.image_urls?.length ? post.image_urls : post.image_url ? [post.image_url] : []).slice(0, 10);
+      if (!urls.length) throw new PublishError("이미지 주소가 없어요", "no_media");
+      if (urls.length === 1) {
+        containerId = await graphPost(`${target.igUserId}/media`, { image_url: urls[0], caption, access_token: target.accessToken }, fetchImpl);
+        await waitFinished(containerId, target.accessToken, fetchImpl, 10, 2000);
+      } else {
+        const children: string[] = [];
+        for (const url of urls) {
+          const child = await graphPost(`${target.igUserId}/media`, { image_url: url, is_carousel_item: "true", access_token: target.accessToken }, fetchImpl);
+          await waitFinished(child, target.accessToken, fetchImpl, 10, 2000);
+          children.push(child);
+        }
+        containerId = await graphPost(`${target.igUserId}/media`, { media_type: "CAROUSEL", children: children.join(","), caption, access_token: target.accessToken }, fetchImpl);
+        await waitFinished(containerId, target.accessToken, fetchImpl, 10, 2000);
+      }
     }
     const mediaId = await graphPost(`${target.igUserId}/media_publish`, { creation_id: containerId, access_token: target.accessToken }, fetchImpl);
     return { media_id: mediaId, dry_run: false };

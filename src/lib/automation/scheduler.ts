@@ -17,7 +17,20 @@ export interface SchedulerDeps {
   now?: Date;
 }
 
-export async function runPublishScheduler({ publisher, target, now = new Date() }: SchedulerDeps) {
+/** 같은 서버에서 두 번 겹쳐 돌면 같은 카드를 두 번 올릴 수 있어서, 돌고 있으면 건너뛰어요 */
+const lock = globalThis as { __publishRunning?: boolean };
+
+export async function runPublishScheduler(deps: SchedulerDeps) {
+  if (lock.__publishRunning) return { id: "", counts: { ok: 0, warn: 0, bad: 0, stop: 0, skip: 1 }, published: 0, stopped: false, busy: true };
+  lock.__publishRunning = true;
+  try {
+    return await runOnce(deps);
+  } finally {
+    lock.__publishRunning = false;
+  }
+}
+
+async function runOnce({ publisher, target, now = new Date() }: SchedulerDeps) {
   const run = new RunLog("publish", now);
   const stopped = await stopReason();
   if (stopped) {

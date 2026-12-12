@@ -422,4 +422,10 @@ export class MockStore implements Store {
     const p = db().photos.get(photoId);
     return p && p.accountId === accountId ? { mime: p.mime, bytes: p.bytes } : null;
   }
+  /** 체험 모드는 실제로 올리지 않으니(dry run) 주소 모양만 만들어요 */
+  async savePublishImage(accountId: string, bytes: Uint8Array) {
+    const id = `pub${db().seq++}${Math.random().toString(36).slice(2, 8)}`;
+    db().photos.set(id, { accountId, mime: "image/jpeg", bytes });
+    return { url: `https://example.invalid/mock-publish/${id}.jpg` };
+  }
 }
