@@ -4,6 +4,7 @@ import { getStore } from "@/lib/store";
 import { datedRecs, monthGrid, plansForMonth } from "@/lib/weekly";
 import { KINDS } from "@/lib/kinds";
 import { buildDesign } from "@/lib/design";
+import { samplePhotosFor } from "@/lib/design/model";
 import { addDays, kstDate } from "@/lib/dates";
 import { CalendarView, type CalendarItem } from "@/components/calendar/CalendarView";
 import { isMockMode } from "@/lib/config";
@@ -42,7 +43,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     recs.map(async ({ r, plan }, i) => {
       const k = KINDS[r.kindId];
       const design = designs[i];
-      // 아직 안 만든 게시물은 사진 자리만 빈 미리보기로
+      // 아직 안 만든 게시물은 업종 무료 예시 사진을 넣은 미리보기로
       const view =
         design ??
         buildDesign({
@@ -53,7 +54,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           profile,
           input: await store.getMonthlyInput(account.id, r.date.slice(0, 7)),
           storeName,
-          photoIds: [],
+          photoIds: samplePhotosFor(account.category, r.id),
           theme: profile?.theme,
           color: profile?.color,
           now,

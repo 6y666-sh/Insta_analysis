@@ -32,13 +32,7 @@ body {
   --color-ig-yellow: #feda75;
 }
 
-/* 주요 버튼: 보라 → 자주 → 핑크 (흰 글자 대비 4.7:1 이상). 주황·노랑은 글자 대비가 낮아 장식 띠에만 써요 */
+/* 인스타 마젠타 한 가지 색 (그라데이션 없이) */
 @utility bg-ig {
   background-color: #c13584;
-  background-image: linear-gradient(90deg, #833ab4 0%, #c13584 55%, #d62976 100%);
-}
-
-/* 장식용 얇은 띠 (글자 없이) */
-@utility bg-ig-full {
-  background-image: linear-gradient(90deg, #833ab4, #c13584, #d62976, #fa7e1e, #feda75);
 }

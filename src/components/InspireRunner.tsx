@@ -18,7 +18,7 @@ export function InspireRunner({ competitorId, mediaId }: { competitorId: string;
           type="button"
           onClick={run}
           disabled={pending}
-          className="w-full rounded-xl bg-ig py-3.5 text-sm font-semibold text-white disabled:bg-none disabled:bg-neutral-400"
+          className="w-full rounded-xl bg-ig py-3.5 text-sm font-semibold text-white disabled:bg-neutral-400"
         >
           {pending ? "분석하는 중이에요… (최대 1분)" : "왜 잘 됐는지 분석하고 내 가게용 아이디어 만들기"}
         </button>

@@ -8,7 +8,7 @@ import { THEME_ACCENT } from "@/lib/design/color";
 import { ColorPicker } from "./ColorPicker";
 import { SchedulePanel } from "./SchedulePanel";
 import type { AppSchedule } from "@/lib/automation/app-post";
-import { blanksOf, switchTemplate, type Design, type PhotoPlacement, type Slide } from "@/lib/design/model";
+import { blanksOf, isSamplePhoto, switchTemplate, type Design, type PhotoPlacement, type Slide } from "@/lib/design/model";
 import { buildDesignAction, reviseSlideAction, saveDesignAction } from "@/app/create/actions";
 import { loadLocalDesignWithPhotos, loadLocalPhotos, photoSrc, saveLocalDesign, saveLocalPhoto } from "@/lib/design/local";
 
@@ -252,7 +252,7 @@ export function Editor(props: EditorProps) {
             </>
           )}
           <button onClick={make} disabled={!!busy} className="mt-4 w-full rounded-xl bg-brand-600 py-3 text-base font-bold text-white disabled:opacity-60">
-            {busy ?? (pool.length || !props.photosNeeded ? "② 이 사진으로 완성본 만들기" : "사진 없이 먼저 만들어 보기")}
+            {busy ?? (pool.length || !props.photosNeeded ? "② 이 사진으로 완성본 만들기" : "예시 사진으로 먼저 만들어 보기")}
           </button>
           {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
         </section>
@@ -263,6 +263,7 @@ export function Editor(props: EditorProps) {
   const slide = design.slides[sel] ?? design.slides[0];
   const def = TEMPLATES[slide.template];
   const blanks = blanksOf(design);
+  const usesSample = design.slides.some((s) => s.photos.some((p) => p && isSamplePhoto(p.photoId)));
   const onPhoto = (idx: number, p: PhotoPlacement) => setSlide(sel, (s) => ({ ...s, photos: s.photos.map((x, k) => (k === idx ? p : x)) }));
   const move = (d: -1 | 1) => {
     const j = sel + d;
@@ -301,6 +302,7 @@ export function Editor(props: EditorProps) {
       </div>
       <p className="text-center text-xs text-neutral-500">글자를 눌러 바로 고치고, 사진은 끌어서 위치를 옮겨요.</p>
 
+      {usesSample && <p className="rounded-xl bg-brand-50 p-3 text-sm text-brand-800">지금 사진은 무료 예시 사진이에요. 아래 사진 칸에서 ＋를 눌러 우리 가게 사진으로 바꿔 주세요.</p>}
       {blanks.length > 0 && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">채울 빈칸 {blanks.length}개: {blanks.slice(0, 6).join(", ")}</p>}
 
       {/* 선택한 장 고치기 */}

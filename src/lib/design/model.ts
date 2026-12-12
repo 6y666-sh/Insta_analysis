@@ -5,6 +5,20 @@ import type { KindId } from "../kinds";
 export const LOCAL_PHOTO_PREFIX = "local-";
 export const isLocalPhoto = (id: string) => id.startsWith(LOCAL_PHOTO_PREFIX) && /^local-[a-z0-9-]{8,64}$/.test(id);
 
+/** 미리 넣어 둔 무료 예시 사진 (public/samples, 출처·라이선스는 public/samples/CREDITS.md) */
+export const SAMPLE_PHOTO_PREFIX = "sample-";
+export const SAMPLE_PHOTO_COUNT = 6;
+export const isSamplePhoto = (id: string) => /^sample-(cafe|nail|beauty)-[1-6]$/.test(id);
+export const samplePhotoUrl = (id: string) => `/samples/${id.slice(SAMPLE_PHOTO_PREFIX.length)}.jpg`;
+/** 업종별 예시 사진 번호. seed(추천 id 등)에 따라 순서를 돌려서 게시물마다 다른 사진이 먼저 오게 해요 */
+export function samplePhotosFor(category: "cafe" | "nail" | "beauty", seed = ""): string[] {
+  const ids = Array.from({ length: SAMPLE_PHOTO_COUNT }, (_, i) => `${SAMPLE_PHOTO_PREFIX}${category}-${i + 1}`);
+  let h = 0;
+  for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const k = h % ids.length;
+  return [...ids.slice(k), ...ids.slice(0, k)];
+}
+
 /** 사진 한 장의 자리: 보이는 위치(%)와 확대 배율 */
 export interface PhotoPlacement {
   photoId: string;
