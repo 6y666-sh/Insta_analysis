@@ -262,7 +262,8 @@ export function rulePlan(ctx: PlanContext): WeeklyCalendar {
     if (source === "internal" || source === "trend") {
       // 트렌드가 없으면 내부 미검증 조합으로 대신해요
       const type = TYPES.find((t) => t !== bestType) ?? "carousel";
-      return { date, time: time((bestHour + 12) % 24 || 12), type, topic: `새 조합 시도: ${type} ${(bestHour + 12) % 24}시`, hashtags: tags.slice(0, 3), source: "internal", pattern_id: null, basis: `검증 안 된 조합 (best ${bestType} ${ins.verified.best_hours[0] ?? "-"} 외)` };
+      const altHour = bestHour >= 14 ? bestHour - 6 : bestHour + 6;
+      return { date, time: time(altHour), type, topic: `새 조합 시도: ${type} ${altHour}시 (${i + 1})`, hashtags: tags.slice(0, 3), source: "internal", pattern_id: null, basis: `검증 안 된 조합 (best ${bestType} ${ins.verified.best_hours[0] ?? "-"} 외)` };
     }
     let topic = `${tags[i % Math.max(1, tags.length)] ?? "대표 메뉴"} 새 각도 ${i + 1}`;
     while (used.has(topic)) topic += "+";
