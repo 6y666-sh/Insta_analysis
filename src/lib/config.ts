@@ -21,3 +21,12 @@ export function appUrl(): string {
 export function graphVersion(): string {
   return process.env.META_GRAPH_VERSION ?? "v26.0";
 }
+
+/**
+ * AI(Claude) 호출을 할지. 키가 있어야 하고, 목업 모드에서는 꺼져요.
+ * 단, MOCK_AI=true면 예시 데이터 그대로 AI 결과를 체험해 볼 수 있어요 (API 비용 발생).
+ */
+export function aiEnabled(): boolean {
+  if (!process.env.ANTHROPIC_API_KEY) return false;
+  return !isMockMode() || process.env.MOCK_AI === "true";
+}

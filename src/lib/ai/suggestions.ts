@@ -3,7 +3,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { Suggestion } from "../types";
 import { CATEGORY_LABEL } from "../types";
-import { isMockMode } from "../config";
+import { aiEnabled } from "../config";
 import type { SuggestionInput } from "./input";
 import { ruleBasedSuggestions } from "./rules";
 
@@ -40,7 +40,7 @@ export interface SuggestionResult {
 
 /** Claude로 다음 주 제안 3개를 만듭니다. 키가 없거나 실패하면 규칙 기반 제안을 씁니다. */
 export async function generateSuggestions(input: SuggestionInput): Promise<SuggestionResult> {
-  if (isMockMode() || !process.env.ANTHROPIC_API_KEY) {
+  if (!aiEnabled()) {
     return { suggestions: ruleBasedSuggestions(input), source: "rule" };
   }
   try {

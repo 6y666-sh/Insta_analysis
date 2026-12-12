@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { isMockMode } from "../config";
+import { aiEnabled } from "../config";
 import { TONES, normalizeTone, type StoreProfile } from "../profile/types";
 import { applyStyle } from "../monthly/draft";
 import { TEMPLATES, type TemplateId } from "./templates";
@@ -23,7 +23,7 @@ const SYSTEM = `당신은 동네 가게 사장님의 인스타 이미지 속 글
 export async function reviseTexts(template: TemplateId, texts: Record<string, string>, instruction: string, profile: StoreProfile | null): Promise<Record<string, string>> {
   const clean = instruction.trim().slice(0, 200);
   if (!clean) return texts;
-  if (isMockMode() || !process.env.ANTHROPIC_API_KEY) return ruleRevise(texts, clean);
+  if (!aiEnabled()) return ruleRevise(texts, clean);
   try {
     const tone = TONES[normalizeTone(profile?.tone)];
     const fields = TEMPLATES[template].fields.map((f) => ({ key: f.key, 설명: f.label, max: f.max, 지금: texts[f.key] ?? "" }));

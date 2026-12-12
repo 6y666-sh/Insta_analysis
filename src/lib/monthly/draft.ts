@@ -3,7 +3,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { Category } from "../types";
 import { CATEGORY_LABEL, CONTENT_TYPE_LABEL } from "../types";
-import { isMockMode } from "../config";
+import { aiEnabled } from "../config";
 import { checkCopy } from "../inspire/similarity";
 import { eulReul, eunNeun } from "../josa";
 import { shortDay } from "./months";
@@ -359,7 +359,7 @@ function fromAi(item: ContentPlanItem, out: z.infer<typeof DraftSchema>, ctx: Dr
  * 참고 게시물과 너무 비슷하면 한 번 다시 요청하고, 그래도 비슷하면 캡션만 규칙 기반 문장으로 바꿉니다.
  */
 export async function generateDraft(item: ContentPlanItem, ctx: DraftContext): Promise<ContentDraft> {
-  if (isMockMode() || !process.env.ANTHROPIC_API_KEY) return ruleDraft(item, ctx);
+  if (!aiEnabled()) return ruleDraft(item, ctx);
   try {
     const first = await callClaude(item, ctx);
     if (!first) return ruleDraft(item, ctx);

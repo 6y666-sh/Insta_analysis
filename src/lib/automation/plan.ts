@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { addDays } from "../dates";
-import { isMockMode } from "../config";
+import { aiEnabled } from "../config";
 import { normalizeTag } from "./checks";
 import type { InsightsJson, PlanPost, PlanSource, TrendItem, WeeklyCalendar } from "./types";
 
@@ -280,7 +280,7 @@ export interface PlanResult {
   rounds: { attempt: number; issues: PlanIssue[]; droppedHashtags: number }[];
 }
 
-export async function planWeek(ctx: PlanContext, generate: PlanGenerator | null = isMockMode() || !process.env.ANTHROPIC_API_KEY ? null : claudeGenerator): Promise<PlanResult> {
+export async function planWeek(ctx: PlanContext, generate: PlanGenerator | null = !aiEnabled() ? null : claudeGenerator): Promise<PlanResult> {
   const rounds: PlanResult["rounds"] = [];
   if (generate) {
     let feedback: PlanIssue[] | undefined;

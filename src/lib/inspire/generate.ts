@@ -3,7 +3,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { Category, Post } from "../types";
 import { CATEGORY_LABEL } from "../types";
-import { isMockMode } from "../config";
+import { aiEnabled } from "../config";
 import { checkCopy } from "./similarity";
 import { ruleIdea, ruleInspire } from "./rules";
 import type { InspireResult, PostFeatures } from "./types";
@@ -101,7 +101,7 @@ export async function generateInspiration(input: InspireInput): Promise<InspireR
     return { ...rule, copyCheck: { passed: !check.tooSimilar, note: `원문과 겹치는 표현 검사 ${check.tooSimilar ? "주의" : "통과"} (겹침 ${Math.round(check.ratio * 100)}%)` } };
   };
 
-  if (isMockMode() || !process.env.ANTHROPIC_API_KEY) return fallback();
+  if (!aiEnabled()) return fallback();
 
   try {
     const first = await callClaude(input);

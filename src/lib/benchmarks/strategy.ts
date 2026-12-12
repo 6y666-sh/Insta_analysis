@@ -3,7 +3,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { BenchmarkStrategy, Category, ContentType, StrategyItem, WeeklyPlanItem } from "../types";
 import { CATEGORY_LABEL, CONTENT_TYPE_LABEL } from "../types";
-import { isMockMode } from "../config";
+import { aiEnabled } from "../config";
 import { euroRo, ieyo } from "../josa";
 import type { HookStyle } from "../inspire/types";
 import type { CategoryPatterns, MyStats } from "./patterns";
@@ -124,7 +124,7 @@ const SYSTEM = `당신은 동네 소상공인(카페·네일숍·뷰티숍)의 �
 
 export async function generateStrategy(p: CategoryPatterns, me: MyStats, category: Category, weekStart: string): Promise<BenchmarkStrategy> {
   const fallback = () => ruleStrategy(p, me, category, weekStart);
-  if (isMockMode() || !process.env.ANTHROPIC_API_KEY) return fallback();
+  if (!aiEnabled()) return fallback();
   try {
     const client = new Anthropic();
     const payload = {
