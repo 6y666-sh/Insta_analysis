@@ -87,7 +87,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
         <Stat
           label="이번 주 업로드"
           value={`${myWeekPosts}회`}
-          sub={compWeekAvg !== null ? `경쟁 가게 평균 ${compWeekAvg.toFixed(1)}회` : "경쟁 가게를 등록해 주세요"}
+          sub={compWeekAvg !== null ? `넣은 계정 평균 ${compWeekAvg.toFixed(1)}회` : "분석할 계정을 넣어 주세요"}
         />
       </div>
 
@@ -97,15 +97,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
       </Link>
 
       {data.competitors.length === 0 ? (
-        <Card title="경쟁 가게를 등록해 주세요">
-          <p className="text-sm text-neutral-600">비교하고 싶은 동네 가게 인스타 아이디를 3곳까지 넣을 수 있어요.</p>
+        <Card title="분석할 계정을 넣어 주세요">
+          <p className="text-sm text-neutral-600">분석하고 싶은 인스타 아이디를 10곳까지 넣을 수 있어요. 넣자마자 최근 게시물 100개를 분석해 드려요.</p>
           <Link href="/settings" className="mt-3 block rounded-xl bg-neutral-900 py-3 text-center text-sm font-semibold text-white">
-            경쟁 가게 등록하기
+            분석할 계정 넣기
           </Link>
         </Card>
       ) : (
         <Link href="/analysis" className="block rounded-2xl bg-neutral-900 p-4 text-center text-sm font-semibold text-white">
-          경쟁 가게 {data.competitors.length}곳과 자세히 비교하기 →
+          넣은 계정 {data.competitors.length}곳 분석 보기 →
         </Link>
       )}
     </div>

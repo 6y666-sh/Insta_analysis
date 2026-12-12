@@ -34,6 +34,8 @@ export interface Post {
   commentsCount: number;
   viewCount: number | null;
   permalink: string;
+  /** 썸네일 이미지 주소 (분석할 계정 게시물만 저장, 없으면 null) */
+  imageUrl?: string | null;
 }
 
 /** 내 게시물 + 인사이트 (본인 계정만 조회 가능) */
@@ -65,11 +67,13 @@ export interface Competitor {
   username: string;
   name: string | null;
   profilePictureUrl: string | null;
-  /** 색 슬롯(1~3). 등록 때 비어 있는 가장 작은 번호를 받아, 다른 가게를 지워도 색이 바뀌지 않습니다 */
+  /** 색 슬롯(1~10). 등록 때 비어 있는 가장 작은 번호를 받아, 다른 가게를 지워도 색이 바뀌지 않습니다 */
   colorSlot: number;
   status: "active" | "unavailable";
   statusMessage: string | null;
   createdAt: string;
+  /** 마지막으로 인스타그램에서 숫자를 새로 가져온 시각 (없으면 null) */
+  refreshedAt?: string | null;
 }
 
 export interface Suggestion {
@@ -86,7 +90,7 @@ export interface ReportAccountRow {
   username: string;
   name: string | null;
   isMe: boolean;
-  colorSlot: number; // 내 가게 0, 경쟁 가게 1~3
+  colorSlot: number; // 내 가게 0, 분석할 계정 1~10
   postsThisWeek: number;
   postsLastWeek: number;
   followersStart: number | null;
@@ -126,6 +130,8 @@ export interface Benchmark {
   note: string | null;
   status: "active" | "unavailable";
   statusMessage: string | null;
+  /** 마지막으로 인스타그램에서 숫자를 새로 가져온 시각 (없으면 null) */
+  refreshedAt?: string | null;
 }
 
 export interface StrategyItem {

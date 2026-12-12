@@ -9,7 +9,7 @@ export function Landing({ error }: { error?: string }) {
           매주 자동으로 비교하세요
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-neutral-600">
-          경쟁 가게 3곳을 등록하면 게시물 빈도, 인기 게시물, 해시태그, 팔로워 추이를 매일 모아 비교해 드려요. 월요일마다 리포트와 &ldquo;다음 주에 뭘
+          분석하고 싶은 계정을 10곳까지 넣으면 게시물 빈도, 인기 게시물, 해시태그, 팔로워 추이를 매일 모아 비교해 드려요. 월요일마다 리포트와 &ldquo;다음 주에 뭘
           올릴지&rdquo; AI 제안 3개가 올라옵니다.
         </p>
       </div>

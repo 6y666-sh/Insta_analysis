@@ -9,30 +9,61 @@ import { CONTENT_TYPE_LABEL, type ContentType } from "@/lib/types";
 import { Card, Dot, Empty, PageTitle } from "@/components/ui";
 import { LineChart, type LineSeries } from "@/components/LineChart";
 import { HBars } from "@/components/HBars";
+import { PostThumb } from "@/components/PostThumb";
+import { analyzeAccount } from "@/lib/accountAnalysis";
+import { signed } from "@/lib/format";
+import { BenchmarkBoard } from "@/components/BenchmarkBoard";
+import { loadBoard, parseBand } from "@/lib/benchmarks/board";
+import { isMockMode } from "@/lib/config";
+import type { Category } from "@/lib/types";
+import { getStore } from "@/lib/store";
+import { agoText, refreshBenchmarks, refreshCompetitors } from "@/lib/refresh";
 
 export const dynamic = "force-dynamic";
+/** "지금 모으기"가 추천 가게 10여 곳을 한 번에 불러오므로 넉넉히 */
+export const maxDuration = 300;
 
-export default async function AnalysisPage() {
+export default async function AnalysisPage({ searchParams }: { searchParams: Promise<{ bc?: string; band?: string }> }) {
   const account = await requireAccount();
-  const data = await loadAccountData(account, 30);
+  const sp = await searchParams;
+  const boardCategory: Category = (["cafe", "nail", "beauty"] as const).find((c) => c === sp.bc) ?? account.category;
+  const band = parseBand(sp.band);
+  // 1시간 지난 가게는 지금 새로 가져와서 보여 줌 (실패하면 저장된 값)
+  const store = getStore();
+  const [myCompetitors, boardBenchmarks] = await Promise.all([store.listCompetitors(account.id), store.listBenchmarks(boardCategory)]);
+  await Promise.all([refreshCompetitors(account, myCompetitors), refreshBenchmarks(account, boardBenchmarks)]);
+  const [data, boardRows] = await Promise.all([loadAccountData(account, 30), loadBoard(account, boardCategory)]);
+  const myAnalysis = analyzeAccount({ posts: data.me.posts, snapshots: data.me.snapshots, followers: data.me.followers, now: new Date() });
+  const board = (
+    <BenchmarkBoard
+      rows={boardRows}
+      me={myAnalysis}
+      myLabel={`${account.name ?? account.username} (나)`}
+      category={boardCategory}
+      band={band}
+      canCollect={!isMockMode()}
+    />
+  );
 
   if (data.competitors.length === 0) {
     return (
-      <>
-        <PageTitle title="경쟁 비교" />
+      <div className="space-y-4">
+        <PageTitle title="계정 분석" desc="업종에서 잘된 가게들과 내 가게를 비교해 보세요" />
+        {board}
         <Card>
           <Empty>
-            아직 등록한 경쟁 가게가 없어요.{" "}
+            직접 보고 싶은 계정이 있으면{" "}
             <Link href="/settings" className="text-blue-700 underline">
-              등록하러 가기
+              분석할 계정으로 넣어 주세요
             </Link>
+            . 10곳까지 넣을 수 있어요.
           </Empty>
         </Card>
-      </>
+      </div>
     );
   }
 
-  // 내 가게 = 색 슬롯 0, 경쟁 가게 = 등록 순서대로 1~3
+  // 내 가게 = 색 슬롯 0, 분석할 계정 = 등록 때 받은 슬롯 1~10
   const accounts = [
     { username: account.username, label: `${account.name ?? account.username} (나)`, color: colorFor(0), snapshots: data.me.snapshots, posts: data.me.posts },
     ...data.competitors.map((c) => ({
@@ -69,7 +100,33 @@ export default async function AnalysisPage() {
     return { ...a, avg: average(weeks.map((w) => w.count)) ?? 0, weeks };
   });
 
-  // 3. 인기 게시물 TOP 10 (경쟁 가게, 최근 30일)
+  // 0. 한 표로 나란히 비교 (최근 30일 게시물 기준)
+  const now = new Date();
+  const compareRows = [
+    { id: null as string | null, label: `${account.name ?? account.username} (나)`, color: colorFor(0), a: myAnalysis },
+    ...data.competitors.map((c) => ({
+      id: c.competitor.id,
+      label: c.competitor.name ?? c.competitor.username,
+      color: colorFor(c.competitor.colorSlot),
+      a: analyzeAccount({ posts: c.posts, snapshots: c.snapshots, followers: c.followers, now }),
+    })),
+  ];
+  const columns: { title: string; value: (a: (typeof compareRows)[number]["a"]) => number | null; text: (a: (typeof compareRows)[number]["a"]) => string }[] = [
+    { title: "팔로워", value: (a) => a.followers, text: (a) => `${num(a.followers)}명` },
+    { title: "30일 증감", value: (a) => a.followerDelta30, text: (a) => (a.followerDelta30 === null ? "-" : `${signed(a.followerDelta30)}명`) },
+    { title: "주당 업로드", value: (a) => a.postsPerWeek, text: (a) => `${a.postsPerWeek.toFixed(1)}회` },
+    { title: "100명 중 반응", value: (a) => a.per100, text: (a) => (a.per100 === null ? "-" : `${a.per100.toFixed(1)}명`) },
+    { title: "평균 좋아요", value: (a) => a.avgLikes, text: (a) => (a.avgLikes === null ? "-" : `${Math.round(a.avgLikes).toLocaleString("ko-KR")}개`) },
+    { title: "평균 댓글", value: (a) => a.avgComments, text: (a) => (a.avgComments === null ? "-" : `${Math.round(a.avgComments).toLocaleString("ko-KR")}개`) },
+    { title: "릴스 평균 조회", value: (a) => a.avgReelViews, text: (a) => (a.avgReelViews === null ? "-" : `${Math.round(a.avgReelViews).toLocaleString("ko-KR")}회`) },
+  ];
+  const oldestRefresh = data.competitors.map((c) => c.competitor.refreshedAt ?? null).sort((a, b) => (a ?? "").localeCompare(b ?? ""))[0] ?? null;
+  const bestOf = columns.map((col) => {
+    const vals = compareRows.map((r) => col.value(r.a)).filter((v): v is number => v !== null);
+    return vals.length >= 2 ? Math.max(...vals) : null;
+  });
+
+  // 3. 인기 게시물 TOP 10 (분석할 계정, 최근 30일)
   const compPosts = data.competitors.flatMap((c) => c.posts);
   const top = topPosts(compPosts, data.followersByOwner, 10);
 
@@ -85,9 +142,70 @@ export default async function AnalysisPage() {
 
   return (
     <div className="space-y-4">
-      <PageTitle title="경쟁 비교" desc="최근 30일 · 경쟁 가게가 공개한 지표 기준" />
-      <Link href="/benchmarks" className="block rounded-xl bg-white px-4 py-3 text-sm text-neutral-800 ring-1 ring-neutral-200">
-        🏆 동네 밖, 업종별 잘된 계정과도 비교해 보기 →
+      <PageTitle title="계정 분석" desc="최근 30일 · 넣은 계정이 공개한 지표 기준" />
+
+      <Card title="한 표로 비교" subtitle={`계정 이름을 누르면 자세한 분석이 열려요 · 👑 = 가장 높은 값 · 숫자는 화면을 열 때 1시간마다 새로 가져와요 (마지막 ${agoText(oldestRefresh)})`} action={<Link href="/settings" className="shrink-0 text-xs text-blue-700">계정 넣기·빼기</Link>}>
+        <div className="-mx-4 overflow-x-auto px-4">
+          <table className="min-w-[640px] text-sm">
+            <thead>
+              <tr className="text-left text-xs text-neutral-500">
+                <th className="sticky left-0 bg-white pb-2 pr-2 font-medium">계정</th>
+                {columns.map((col) => (
+                  <th key={col.title} className="whitespace-nowrap pb-2 pl-3 text-right font-medium">
+                    {col.title}
+                  </th>
+                ))}
+                <th className="whitespace-nowrap pb-2 pl-3 text-right font-medium">주 형식</th>
+              </tr>
+            </thead>
+            <tbody>
+              {compareRows.map((row) => (
+                <tr key={row.label} className="border-t border-neutral-100">
+                  <td className="sticky left-0 max-w-[120px] bg-white py-2 pr-2">
+                    <div className="flex items-center gap-1.5">
+                      <Dot color={row.color} />
+                      {row.id ? (
+                        <Link href={`/analysis/${encodeURIComponent(row.id)}`} className="truncate font-medium text-blue-700 underline">
+                          {row.label}
+                        </Link>
+                      ) : (
+                        <span className="truncate font-medium text-neutral-900">{row.label}</span>
+                      )}
+                    </div>
+                  </td>
+                  {columns.map((col, i) => {
+                    const v = col.value(row.a);
+                    const isBest = v !== null && bestOf[i] !== null && v === bestOf[i];
+                    return (
+                      <td key={col.title} className={`whitespace-nowrap py-2 pl-3 text-right ${isBest ? "font-bold text-neutral-900" : "text-neutral-700"}`}>
+                        {isBest && "👑 "}
+                        {col.text(row.a)}
+                      </td>
+                    );
+                  })}
+                  <td className="whitespace-nowrap py-2 pl-3 text-right text-neutral-700">{row.a.mainType ? CONTENT_TYPE_LABEL[row.a.mainType] : "-"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <ul className="grid grid-cols-2 gap-2">
+        {data.competitors.map((c) => (
+          <li key={c.competitor.id}>
+            <Link href={`/analysis/${encodeURIComponent(c.competitor.id)}`} className="flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 text-sm ring-1 ring-neutral-200">
+              <Dot color={colorFor(c.competitor.colorSlot)} />
+              <span className="min-w-0 flex-1 truncate text-neutral-800">{c.competitor.name ?? c.competitor.username}</span>
+              <span className="text-neutral-400">자세히 →</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      {board}
+      <Link href={`/benchmarks?c=${boardCategory}`} className="block rounded-xl bg-white px-4 py-3 text-sm text-neutral-800 ring-1 ring-neutral-200">
+        💡 잘된 가게들의 공통점과 이번 주 전략 보기 →
       </Link>
 
       <Card title="팔로워 추이" subtitle="30일 전 대비 증감률. 그래프를 누르면 실제 팔로워 수가 보여요.">
@@ -114,6 +232,9 @@ export default async function AnalysisPage() {
             {top.map((p, i) => (
               <li key={p.id} className="flex gap-3">
                 <span className="w-5 shrink-0 text-right text-sm font-bold text-neutral-400">{i + 1}</span>
+                <a href={p.permalink} target="_blank" rel="noreferrer" className="w-16 shrink-0">
+                  <PostThumb imageUrl={p.imageUrl} contentType={p.contentType} />
+                </a>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 text-xs text-neutral-500">
                     <Dot color={colorByOwner[p.ownerUsername]} />
@@ -143,7 +264,7 @@ export default async function AnalysisPage() {
         )}
       </Card>
 
-      <Card title="해시태그 분석" subtitle="경쟁 가게 최근 30일">
+      <Card title="해시태그 분석" subtitle="넣은 계정들 최근 30일">
         <div className="grid grid-cols-1 gap-4">
           <div>
             <h3 className="mb-2 text-sm font-semibold text-neutral-800">자주 쓰는 태그</h3>
@@ -172,7 +293,7 @@ export default async function AnalysisPage() {
           <thead>
             <tr className="text-left text-xs text-neutral-500">
               <th className="pb-2 font-medium">유형</th>
-              <th className="pb-2 text-right font-medium">경쟁 가게</th>
+              <th className="pb-2 text-right font-medium">넣은 계정들</th>
               <th className="pb-2 text-right font-medium">내 가게</th>
             </tr>
           </thead>

@@ -37,6 +37,7 @@ const toCompetitor = (r: Row): Competitor => ({
   status: r.status,
   statusMessage: r.status_message,
   createdAt: r.created_at,
+  refreshedAt: r.refreshed_at ?? null,
 });
 
 const toSnapshot = (r: Row): DailySnapshot => ({ date: r.date, followersCount: r.followers_count, mediaCount: r.media_count });
@@ -51,6 +52,7 @@ const toPost = (r: Row, owner: string): Post => ({
   commentsCount: r.comments_count ?? 0,
   viewCount: r.view_count,
   permalink: r.permalink,
+  imageUrl: r.image_url ?? null,
 });
 
 const postRow = (p: Post) => ({
@@ -159,7 +161,7 @@ export class SupabaseStore implements Store {
 
   async saveCompetitorData(competitorId: string, date: string, profile: Profile, posts: Post[]) {
     check(
-      await this.sb.from("competitors").update({ name: profile.name, profile_picture_url: profile.profilePictureUrl }).eq("id", competitorId),
+      await this.sb.from("competitors").update({ name: profile.name, profile_picture_url: profile.profilePictureUrl, refreshed_at: new Date().toISOString() }).eq("id", competitorId),
     );
     check(
       await this.sb
@@ -167,7 +169,7 @@ export class SupabaseStore implements Store {
         .upsert({ competitor_id: competitorId, date, followers_count: profile.followersCount, media_count: profile.mediaCount }),
     );
     if (posts.length) {
-      check(await this.sb.from("competitor_posts").upsert(posts.map((p) => ({ competitor_id: competitorId, ...postRow(p) }))));
+      check(await this.sb.from("competitor_posts").upsert(posts.map((p) => ({ competitor_id: competitorId, ...postRow(p), image_url: p.imageUrl ?? null }))));
     }
   }
   async getCompetitorSnapshots(competitorId: string, sinceDay: string) {
@@ -222,15 +224,16 @@ export class SupabaseStore implements Store {
       note: r.note,
       status: r.status,
       statusMessage: r.status_message,
+      refreshedAt: r.refreshed_at ?? null,
     }));
   }
   async setBenchmarkStatus(benchmarkId: string, status: Benchmark["status"], message: string | null) {
     check(await this.sb.from("benchmarks").update({ status, status_message: message }).eq("id", benchmarkId));
   }
   async saveBenchmarkData(benchmarkId: string, date: string, profile: Profile, posts: Post[]) {
-    check(await this.sb.from("benchmarks").update({ name: profile.name }).eq("id", benchmarkId));
+    check(await this.sb.from("benchmarks").update({ name: profile.name, refreshed_at: new Date().toISOString() }).eq("id", benchmarkId));
     check(await this.sb.from("benchmark_daily").upsert({ benchmark_id: benchmarkId, date, followers_count: profile.followersCount, media_count: profile.mediaCount }));
-    if (posts.length) check(await this.sb.from("benchmark_posts").upsert(posts.map((p) => ({ benchmark_id: benchmarkId, ...postRow(p) }))));
+    if (posts.length) check(await this.sb.from("benchmark_posts").upsert(posts.map((p) => ({ benchmark_id: benchmarkId, ...postRow(p), image_url: p.imageUrl ?? null }))));
   }
   async getBenchmarkSnapshots(benchmarkId: string, sinceDay: string) {
     const data = check(await this.sb.from("benchmark_daily").select("*").eq("benchmark_id", benchmarkId).gte("date", sinceDay).order("date"));

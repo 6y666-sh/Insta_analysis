@@ -38,3 +38,35 @@ export async function loadAccountData(account: Account, days: number, until: Dat
   for (const c of compData) followersByOwner[c.competitor.username] = c.followers;
   return { account, me: { snapshots: mySnapshots, posts: myPosts, followers: myFollowers }, competitors: compData, followersByOwner };
 }
+
+export interface CompetitorDetail {
+  competitor: Competitor;
+  snapshots: DailySnapshot[];
+  /** 최근 게시물 최대 100개 (처음 등록 때 가져온 것 + 매일 수집) */
+  posts: Post[];
+  followers: number;
+  me: { posts: Post[]; followers: number; snapshots: DailySnapshot[] };
+}
+
+/** 분석할 계정 하나의 상세 분석용 데이터. 내 계정 것이 아니면 null */
+export async function loadCompetitorDetail(account: Account, competitorId: string, now: Date = new Date()): Promise<CompetitorDetail | null> {
+  const store = getStore();
+  const competitor = (await store.listCompetitors(account.id)).find((c) => c.id === competitorId);
+  if (!competitor) return null;
+  const sinceDay = addDays(kstDate(now), -90);
+  const sinceIso = new Date(now.getTime() - 365 * 86400000).toISOString();
+  const [snapshots, posts, mySnapshots, myPosts] = await Promise.all([
+    store.getCompetitorSnapshots(competitor.id, sinceDay),
+    store.getCompetitorPosts(competitor.id, sinceIso),
+    store.getMySnapshots(account.id, sinceDay),
+    store.getMyPosts(account.id, sinceIso),
+  ]);
+  const latest = (ps: Post[]) => [...ps].sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, 100);
+  return {
+    competitor,
+    snapshots,
+    posts: latest(posts),
+    followers: latestFollowers(snapshots),
+    me: { posts: latest(myPosts), followers: latestFollowers(mySnapshots), snapshots: mySnapshots },
+  };
+}
