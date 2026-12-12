@@ -6,6 +6,9 @@ import { KINDS } from "@/lib/kinds";
 import { CONTENT_TYPE_LABEL } from "@/lib/types";
 import { formatWeekRange } from "@/lib/dates";
 import { swapRecAction } from "@/app/create/actions";
+import { buildDesign } from "@/lib/design";
+import { pickSamplePhotos } from "@/lib/samples";
+import { SlideView } from "@/components/design/SlideView";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +21,14 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
   const store = getStore();
   const [plan, profile] = await Promise.all([ensureWeeklyPlan(account), store.getStoreProfile(account.id)]);
   const designs = await Promise.all(plan.recs.map((r) => store.getDesign(account.id, r.id)));
+  const input = await store.getMonthlyInput(account.id, plan.weekStart.slice(0, 7));
+  // 미리보기: 완성본이 있으면 그것, 없으면 메뉴·종류에 맞는 예시 사진으로
+  const previews = plan.recs.map((r, i) => {
+    if (designs[i]) return { design: designs[i]!, sample: false };
+    const photoIds = pickSamplePhotos(account.category, r.kindId, r.menu ?? r.input, KINDS[r.kindId].photos);
+    const design = buildDesign({ recId: r.id, kindId: r.kindId, menu: r.menu ?? r.input, draft: r.draft, profile, input, storeName: profile?.storeName || account.name || account.username, photoIds, theme: profile?.theme, color: profile?.color });
+    return { design, sample: photoIds.length > 0 };
+  });
   const maxScore = Math.max(1, ...plan.trends.map((t) => t.score));
 
   return (
@@ -74,11 +85,19 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
                 <span className={`rounded-full px-2 py-0.5 font-semibold ${r.slot === "try" ? "bg-emerald-50 text-emerald-700" : r.slot === "input" ? "bg-amber-50 text-amber-800" : "bg-blue-50 text-blue-700"}`}>{SLOT_LABEL[r.slot]}</span>
                 {done && <span className="rounded-full bg-emerald-600 px-2 py-0.5 font-semibold text-white">완성 ✓</span>}
               </div>
-              <h2 className="mt-2 text-lg font-bold text-neutral-900">
-                {k.label}
-                {r.menu ? <span className="font-medium text-neutral-500"> · {r.menu}</span> : r.input ? <span className="font-medium text-neutral-500"> · {r.input}</span> : null}
-              </h2>
-              <p className="text-sm text-neutral-600">{k.example}</p>
+              <div className="mt-2 flex items-start gap-3">
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-lg font-bold text-neutral-900">
+                    {k.label}
+                    {r.menu ? <span className="font-medium text-neutral-500"> · {r.menu}</span> : r.input ? <span className="font-medium text-neutral-500"> · {r.input}</span> : null}
+                  </h2>
+                  <p className="text-sm text-neutral-600">{k.example}</p>
+                </div>
+                <Link href={`/create/${r.id}`} className="relative w-[26%] shrink-0 overflow-hidden rounded-lg shadow-sm" aria-label="미리보기">
+                  <SlideView slide={previews[i].design.slides[0]} theme={previews[i].design.theme} color={previews[i].design.color} />
+                  {previews[i].sample && <span className="absolute bottom-1 left-1 rounded-full bg-black/60 px-1.5 text-[9.5px] font-bold text-white">예시 사진</span>}
+                </Link>
+              </div>
               {r.draft && <p className="mt-2 rounded-lg bg-neutral-50 p-2 text-sm text-neutral-800">“{r.draft.firstLine}”</p>}
               <p className="mt-2 text-xs text-neutral-500">왜? {r.reason}</p>
               {r.refs.length > 0 && (

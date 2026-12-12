@@ -7,6 +7,7 @@ import { TONES, TONE_IDS, isMineTone, type StoreProfile } from "@/lib/profile/ty
 import { ToneMine } from "@/components/onboarding/ToneMine";
 import { ColorField } from "@/components/onboarding/ColorField";
 import { THEME_ACCENT } from "@/lib/design/color";
+import { pickSamplePhotos, samplePhoto } from "@/lib/samples";
 import { saveStoreProfileAction } from "@/app/actions";
 
 export const dynamic = "force-dynamic";
@@ -162,7 +163,7 @@ export default async function OnboardingPage() {
         </label>
         <p className="mt-3 text-xs text-neutral-500">완성 이미지 기본 색</p>
         <input type="hidden" name="theme" value={p.theme ?? "cream"} />
-        <ColorField defaultColor={p.color ?? THEME_ACCENT[p.theme ?? "cream"]} storeName={p.storeName || "우리 가게"} />
+        <ColorField defaultColor={p.color ?? THEME_ACCENT[p.theme ?? "cream"]} storeName={p.storeName || "우리 가게"} photo={samplePhoto(pickSamplePhotos(account.category, "p_newclose", p.menus[0]?.name, 1)[0] ?? "")?.file ?? null} />
       </Step>
 
       <Step n={6} title="쓰면 안 되는 말 (선택)" desc="캡션과 해시태그에서 빼 드려요. 쉼표로 나눠 주세요.">
