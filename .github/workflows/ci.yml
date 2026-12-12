@@ -1,0 +1,45 @@
+# CI: 푸시·PR마다 설치 → 타입 검사 → 테스트 → 빌드
+# 비밀 값은 쓰지 않아요. 체험 모드(MOCK_MODE)로 돌아서 실제 Supabase·인스타·Claude를 부르지 않아요.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MOCK_MODE: "true"
+      PUBLISH_ENABLED: "false"
+      AUTO_PUBLISH: "false"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 설치
+        run: npm ci
+
+      - name: 타입 검사
+        run: npm run lint
+
+      - name: 테스트
+        run: npm test
+
+      - name: 빌드
+        run: npm run build
