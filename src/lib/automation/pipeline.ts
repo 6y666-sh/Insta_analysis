@@ -1,4 +1,5 @@
 import type { Account } from "../types";
+import { aiEnabled } from "../config";
 import { loadAccountData } from "../data";
 import { kstDate, weekStartOf, addDays } from "../dates";
 import { generateDraft } from "../monthly/draft";
@@ -59,8 +60,10 @@ export async function runWeeklyAutomation(account: Account, { now = new Date(), 
   const allowed = [...new Set([...posts.flatMap((p) => p.hashtags), ...trendFilter.forExploration.map((t) => normalizeTag(t.name.replace(/\s+/g, "")))])];
   const ctx: PlanContext = { weekStart: week, nPosts, insights, trends: trendFilter, allowedHashtags: allowed, turn: state.nextTurn };
   const plan = await planWeek(ctx);
-  const lastIssues = plan.rounds.at(-1)?.issues ?? [];
-  await run.log("plan", plan.source === "ai" ? "ok" : "warn", [`${plan.source} · ${plan.attempts}회`, ...lastIssues.map((i) => i.message)]);
+  for (const r of plan.rounds) {
+    await run.log("plan", r.issues.length ? "warn" : "ok", [`${r.attempt}회차`, ...r.issues.map((i) => i.message), ...(r.droppedHashtags ? [`목록에 없는 해시태그 ${r.droppedHashtags}개 뺌`] : [])]);
+  }
+  await run.log("plan", plan.source === "ai" ? "ok" : "warn", [plan.source === "ai" ? "AI 기획 사용" : aiEnabled() ? "AI 결과가 검사를 두 번 통과하지 못해 규칙 기반으로" : "AI 꺼짐(키 없음 또는 체험 모드) → 규칙 기반"]);
 
   // 6. 점수 → 바로 생성 / 탐색 후보 / 건너뜀 (회차별 저장)
   const scored = plan.calendar.posts.map((p) => scorePlanPost(p, insights, trendFilter.forExploration));
