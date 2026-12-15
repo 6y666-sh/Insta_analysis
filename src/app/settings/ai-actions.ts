@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getCurrentAccount } from "@/lib/session";
 import { AI_FEATURE_IDS, canEditAiSettings, isAiModelId, saveAiModelSettings, type AiModelSettings } from "@/lib/ai/models";
+import { saveAgentSettings } from "@/lib/ai/agents";
 import { compareModels, isCompareFeature, type CompareResult } from "@/lib/ai/compare";
 
 export type AiModelsState = { ok: string | null; error: string | null };
@@ -19,6 +20,7 @@ export async function saveAiModelsAction(_prev: AiModelsState, form: FormData): 
   }
   try {
     await saveAiModelSettings(settings);
+    await saveAgentSettings({ automationPlan: form.get("agent_automationPlan") === "on" });
   } catch (e) {
     console.error(e);
     return { ok: null, error: "저장하지 못했어요. Supabase에 0010_app_settings.sql을 실행했는지 확인해 주세요." };

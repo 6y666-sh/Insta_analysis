@@ -47,6 +47,10 @@ export interface AiRunTrace {
   calls: number;
   inputTokens: number;
   outputTokens: number;
+  /** 캐시에서 읽은 입력 토큰 (값이 입력의 1/10) — 에이전트처럼 여러 번 왕복할 때 생겨요 */
+  cacheReadTokens?: number;
+  /** 캐시에 새로 쓴 입력 토큰 (값이 입력의 1.25배) */
+  cacheWriteTokens?: number;
   /** 형식 검사 실패·거절·오류로 규칙 기반 결과를 쓴 횟수 */
   fallbacks: number;
 }
@@ -68,11 +72,15 @@ export async function modelFor(feature: AiFeature): Promise<AiModelId> {
 }
 
 /** AI 응답을 받은 뒤 부르는 함수: 비교 화면에서 비용을 보여 주려고 토큰을 모아요 */
-export function trackUsage(usage: { input_tokens?: number | null; output_tokens?: number | null } | null | undefined): void {
+export function trackUsage(
+  usage: { input_tokens?: number | null; output_tokens?: number | null; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null } | null | undefined,
+): void {
   const trace = runContext.getStore();
   if (!trace || !usage) return;
   trace.inputTokens += usage.input_tokens ?? 0;
   trace.outputTokens += usage.output_tokens ?? 0;
+  if (usage.cache_read_input_tokens) trace.cacheReadTokens = (trace.cacheReadTokens ?? 0) + usage.cache_read_input_tokens;
+  if (usage.cache_creation_input_tokens) trace.cacheWriteTokens = (trace.cacheWriteTokens ?? 0) + usage.cache_creation_input_tokens;
 }
 
 /** AI 결과를 못 쓰고 규칙 기반으로 바꿨을 때 (결과에 source가 없는 기능용) */
@@ -81,8 +89,9 @@ export function noteFallback(): void {
   if (trace) trace.fallbacks++;
 }
 
-/** 토큰 수로 계산한 대략의 비용(달러) */
-export function estimateUsd(model: AiModelId, inputTokens: number, outputTokens: number): number {
+/** 토큰 수로 계산한 대략의 비용(달러). 캐시 읽기는 입력의 0.1배, 캐시 쓰기는 1.25배로 쳐요 */
+export function estimateUsd(model: AiModelId, inputTokens: number, outputTokens: number, cacheReadTokens = 0, cacheWriteTokens = 0): number {
   const p = AI_MODELS[model];
-  return (inputTokens * p.inputUsdPerM + outputTokens * p.outputUsdPerM) / 1_000_000;
+  const input = inputTokens + cacheReadTokens * 0.1 + cacheWriteTokens * 1.25;
+  return (input * p.inputUsdPerM + outputTokens * p.outputUsdPerM) / 1_000_000;
 }

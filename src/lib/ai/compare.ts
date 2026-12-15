@@ -11,13 +11,16 @@ import { weekStartOf } from "../dates";
 import { loadInspireContext } from "../inspire";
 import { generateInspiration } from "../inspire/generate";
 import { reviseTexts } from "../design/revise";
+import { buildPlanContext } from "../automation/pipeline";
+import { agentLogLines, planWeekWithAgent } from "../automation/plan-agent";
+import { planWeek } from "../automation/plan";
 import { AI_MODEL_IDS, estimateUsd, runWithModel, type AiFeature, type AiModelId, type AiRunTrace } from "./models";
 
 /**
  * 같은 입력으로 Haiku와 Sonnet 결과를 나란히 보기.
  * 저장은 하지 않아요 (리포트·전략·초안이 바뀌지 않음). 두 모델을 동시에 불러요.
  */
-export const COMPARE_FEATURES = ["suggestions", "strategy", "inspire", "revise"] as const satisfies readonly AiFeature[];
+export const COMPARE_FEATURES = ["suggestions", "strategy", "inspire", "revise", "automationPlan"] as const satisfies readonly AiFeature[];
 export type CompareFeature = (typeof COMPARE_FEATURES)[number];
 export function isCompareFeature(v: unknown): v is CompareFeature {
   return typeof v === "string" && (COMPARE_FEATURES as readonly string[]).includes(v);
@@ -125,6 +128,23 @@ async function prepare(account: Account, feature: CompareFeature, revise: Revise
       },
     };
   }
+  if (feature === "automationPlan") {
+    const { ctx } = await buildPlanContext(account, { now });
+    return {
+      inputNote: `${ctx.weekStart} 주 · 게시 ${ctx.nPosts}개 · 내 게시물 ${ctx.posts?.length ?? 0}개 (에이전트 방식, 저장 안 함)`,
+      run: async () => {
+        // 비교 화면은 2분 제한이라 90초 안에 못 끝내면 규칙 기반으로 보여 줘요
+        const r = await planWeekWithAgent(ctx, { deadlineMs: 90_000, fallback: (c) => planWeek(c, null) });
+        return {
+          usedAi: r.agent?.stop === "submitted",
+          sections: [
+            { title: "이번 주 기획", lines: r.calendar.posts.map((p) => `${p.date} ${p.time} · ${CONTENT_TYPE_LABEL[p.type]} · [${p.source}] ${p.topic} — ${p.basis}`) },
+            ...(r.agent ? [{ title: "에이전트가 한 일", lines: agentLogLines(r.agent) }] : []),
+          ],
+        };
+      },
+    };
+  }
   // revise: 공지 템플릿(C1)의 제목·설명 칸으로 글 고치기
   const texts = { badge: "NEW", title: revise.title.slice(0, 24), body: revise.body.slice(0, 60), store: "" };
   const profile = await getStore().getStoreProfile(account.id);
@@ -155,7 +175,7 @@ export async function compareModels(account: Account, feature: CompareFeature, r
           usedAi: aiOn && value.usedAi && trace.fallbacks === 0 && trace.inputTokens > 0,
           ms: Date.now() - started,
           trace,
-          usd: estimateUsd(model, trace.inputTokens, trace.outputTokens),
+          usd: estimateUsd(model, trace.inputTokens, trace.outputTokens, trace.cacheReadTokens, trace.cacheWriteTokens),
           sections: value.sections,
           error: null,
         };
