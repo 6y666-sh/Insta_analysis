@@ -384,6 +384,14 @@ export class SupabaseStore implements Store {
     check(await this.sb.from("content_formulas").upsert({ category: set.category, week_start: set.weekStart, generated_at: set.generatedAt, data: set }));
   }
 
+  async getAppSetting(key: string): Promise<unknown> {
+    const data = check(await this.sb.from("app_settings").select("value").eq("key", key).maybeSingle());
+    return data ? data.value : null;
+  }
+  async saveAppSetting(key: string, value: unknown) {
+    check(await this.sb.from("app_settings").upsert({ key, value, updated_at: new Date().toISOString() }));
+  }
+
   async getWeeklyPlan(accountId: string, weekStart: string): Promise<WeeklyPlan | null> {
     const data = check(await this.sb.from("weekly_plans").select("data").eq("account_id", accountId).eq("week_start", weekStart).maybeSingle());
     return data ? (data.data as WeeklyPlan) : null;

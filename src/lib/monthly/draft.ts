@@ -1,4 +1,4 @@
-import { AI_MODEL } from "@/lib/config";
+import { modelFor, trackUsage } from "@/lib/ai/models";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
@@ -333,12 +333,13 @@ async function callClaude(item: ContentPlanItem, ctx: DraftContext, feedback?: s
   const client = new Anthropic();
   const payload = draftPayload(item, ctx);
   const response = await client.beta.messages.parse({
-    model: AI_MODEL,
+    model: await modelFor("monthlyDraft"),
     max_tokens: 16000,
     system: DRAFT_SYSTEM,
     output_config: { effort: "medium", format: betaZodOutputFormat(DraftSchema) },
     messages: [{ role: "user", content: `${JSON.stringify(payload)}${feedback ? `\n\n${feedback}` : ""}` }],
   });
+  trackUsage(response.usage);
   if (response.stop_reason === "refusal" || !response.parsed_output) return null;
   return response.parsed_output;
 }

@@ -33,6 +33,7 @@ interface MockDb {
   hashtagPosts: Map<string, HashtagPost>;
   hashtagUsage: { igUserId: string; tag: string; at: string }[];
   formulaSets: Map<string, FormulaSet>;
+  appSettings: Map<string, unknown>;
   weeklyPlans: Map<string, WeeklyPlan>;
   designs: Map<string, Design>;
   photos: Map<string, { accountId: string; mime: string; bytes: Uint8Array }>;
@@ -70,6 +71,7 @@ function seed(): MockDb {
     hashtagPosts: new Map(),
     hashtagUsage: [],
     formulaSets: new Map(),
+    appSettings: new Map(),
     weeklyPlans: new Map(),
     designs: new Map(),
     photos: new Map(),
@@ -394,6 +396,13 @@ export class MockStore implements Store {
   }
   async saveFormulaSet(set: FormulaSet) {
     db().formulaSets.set(`${set.category}|${set.weekStart}`, set);
+  }
+
+  async getAppSetting(key: string) {
+    return db().appSettings.get(key) ?? null;
+  }
+  async saveAppSetting(key: string, value: unknown) {
+    db().appSettings.set(key, value);
   }
 
   async getWeeklyPlan(accountId: string, weekStart: string) {

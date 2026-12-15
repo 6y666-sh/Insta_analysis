@@ -1,4 +1,4 @@
-import { AI_MODEL } from "@/lib/config";
+import { modelFor, trackUsage } from "@/lib/ai/models";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
@@ -305,12 +305,13 @@ export async function generateContentPlan(ctx: PlanContext): Promise<{ plan: Con
       })),
     };
     const response = await client.beta.messages.parse({
-      model: AI_MODEL,
+      model: await modelFor("monthlyPlan"),
       max_tokens: 16000,
       system: SYSTEM,
       output_config: { effort: "medium", format: betaZodOutputFormat(PlanSchema) },
       messages: [{ role: "user", content: JSON.stringify(payload) }],
     });
+    trackUsage(response.usage);
     const out = response.parsed_output;
     if (response.stop_reason === "refusal" || !out) return fallback();
     const closed = ctx.input?.closedDays ?? [];

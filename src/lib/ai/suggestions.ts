@@ -1,4 +1,4 @@
-import { AI_MODEL } from "@/lib/config";
+import { modelFor, trackUsage } from "@/lib/ai/models";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
@@ -47,7 +47,7 @@ export async function generateSuggestions(input: SuggestionInput): Promise<Sugge
   try {
     const client = new Anthropic();
     const response = await client.beta.messages.parse({
-      model: AI_MODEL,
+      model: await modelFor("suggestions"),
       max_tokens: 16000,
       system: SYSTEM,
       output_config: { effort: "medium", format: betaZodOutputFormat(SuggestionSchema) },
@@ -58,6 +58,7 @@ export async function generateSuggestions(input: SuggestionInput): Promise<Sugge
         },
       ],
     });
+    trackUsage(response.usage);
     if (response.stop_reason === "refusal" || !response.parsed_output) {
       return { suggestions: ruleBasedSuggestions(input), source: "rule" };
     }
