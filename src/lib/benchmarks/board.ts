@@ -22,6 +22,13 @@ export type FollowerBand = (typeof FOLLOWER_BANDS)[number]["key"];
 /** 처음 열면 5만 명 이상(인기 가게)은 숨긴 상태 */
 export const DEFAULT_BAND: FollowerBand = "under50k";
 
+/** 인기 게시물 칸의 팔로워 구간 버튼 (처음엔 전체) */
+export const POST_BANDS = (["all", "under10k", "10k-50k", "over50k"] as const).map((k) => FOLLOWER_BANDS.find((b) => b.key === k)!);
+
+export function parsePostBand(v: string | undefined): FollowerBand {
+  return POST_BANDS.some((b) => b.key === v) ? (v as FollowerBand) : "all";
+}
+
 export function parseBand(v: string | undefined): FollowerBand {
   return FOLLOWER_BANDS.some((b) => b.key === v) ? (v as FollowerBand) : DEFAULT_BAND;
 }

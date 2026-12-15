@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireAccount } from "@/lib/guard";
 import { loadAccountData } from "@/lib/data";
-import { bestHashtags, contentTypeStats, hashtagStats, topPosts, weeklyPostCounts, average } from "@/lib/analytics";
+import { bestHashtags, contentTypeStats, hashtagStats, rankPosts, weeklyPostCounts, type TopPostMode, average } from "@/lib/analytics";
 import { formatKstDateTime, weekStartOf } from "@/lib/dates";
 import { colorFor } from "@/lib/colors";
 import { num, pct } from "@/lib/format";
@@ -13,7 +13,7 @@ import { PostThumb } from "@/components/PostThumb";
 import { analyzeAccount } from "@/lib/accountAnalysis";
 import { signed } from "@/lib/format";
 import { BenchmarkBoard } from "@/components/BenchmarkBoard";
-import { loadBoard, parseBand } from "@/lib/benchmarks/board";
+import { inBand, loadBoard, parseBand, parsePostBand, POST_BANDS, type FollowerBand } from "@/lib/benchmarks/board";
 import { isMockMode } from "@/lib/config";
 import type { Category } from "@/lib/types";
 import { getStore } from "@/lib/store";
@@ -23,11 +23,15 @@ export const dynamic = "force-dynamic";
 /** "지금 모으기"가 추천 가게 10여 곳을 한 번에 불러오므로 넉넉히 */
 export const maxDuration = 300;
 
-export default async function AnalysisPage({ searchParams }: { searchParams: Promise<{ bc?: string; band?: string }> }) {
+export default async function AnalysisPage({ searchParams }: { searchParams: Promise<{ bc?: string; band?: string; tp?: string; pb?: string }> }) {
   const account = await requireAccount();
   const sp = await searchParams;
   const boardCategory: Category = (["cafe", "nail", "beauty"] as const).find((c) => c === sp.bc) ?? account.category;
   const band = parseBand(sp.band);
+  // 인기 게시물 칸: 탭(많이 반응한 글 / 평소보다 잘된 글) + 팔로워 구간
+  const topMode: TopPostMode = sp.tp === "lift" ? "lift" : "reach";
+  const postBand = parsePostBand(sp.pb);
+  const topHref = (m: TopPostMode, b: FollowerBand) => `/analysis?bc=${boardCategory}&band=${band}&tp=${m}&pb=${b}#top-posts`;
   // 1시간 지난 가게는 지금 새로 가져와서 보여 줌 (실패하면 저장된 값)
   const store = getStore();
   const [myCompetitors, boardBenchmarks] = await Promise.all([store.listCompetitors(account.id), store.listBenchmarks(boardCategory)]);
@@ -42,6 +46,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
       category={boardCategory}
       band={band}
       canCollect={!isMockMode()}
+      keep={`&tp=${topMode}&pb=${postBand}`}
     />
   );
 
@@ -126,9 +131,11 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
     return vals.length >= 2 ? Math.max(...vals) : null;
   });
 
-  // 3. 인기 게시물 TOP 10 (분석할 계정, 최근 30일)
+  // 3. 인기 게시물 TOP 10 (분석할 계정, 최근 30일) — 팔로워 구간에 드는 계정의 글만
   const compPosts = data.competitors.flatMap((c) => c.posts);
-  const top = topPosts(compPosts, data.followersByOwner, 10);
+  const bandPosts = compPosts.filter((p) => inBand(data.followersByOwner[p.ownerUsername] ?? null, postBand));
+  const bandAccounts = data.competitors.filter((c) => inBand(c.followers, postBand)).length;
+  const top = rankPosts(bandPosts, data.followersByOwner, topMode, 10);
 
   // 4. 해시태그
   const tagStats = hashtagStats(compPosts, data.followersByOwner);
@@ -224,9 +231,48 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
         />
       </Card>
 
-      <Card title="인기 게시물 TOP 10" subtitle="팔로워 대비 참여율(좋아요+댓글) 순 · 눌러서 우리 가게 버전을 만들어 보세요">
+      <div id="top-posts" className="scroll-mt-4" />
+      <Card
+        title="인기 게시물 TOP 10"
+        subtitle={
+          topMode === "reach"
+            ? "좋아요+댓글 합계 순 · 눌러서 우리 가게 버전을 만들어 보세요"
+            : "그 계정의 최근 30일 평균 반응보다 몇 배 잘됐는지 순 · 글이 3개 이상인 계정만"
+        }
+      >
+        <nav className="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-neutral-100 p-1">
+          {(
+            [
+              ["reach", "많이 반응한 글"],
+              ["lift", "평소보다 잘된 글"],
+            ] as const
+          ).map(([m, label]) => (
+            <Link
+              key={m}
+              href={topHref(m, postBand)}
+              className={`rounded-lg py-1.5 text-center text-sm ${m === topMode ? "bg-white font-semibold text-neutral-900 shadow-sm" : "text-neutral-600"}`}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+        <div className="mb-1 text-xs font-medium text-neutral-600">팔로워 수</div>
+        <nav className="mb-2 flex flex-wrap gap-1.5">
+          {POST_BANDS.map((b) => (
+            <Link
+              key={b.key}
+              href={topHref(topMode, b.key)}
+              className={`rounded-full px-2.5 py-1 text-xs ${b.key === postBand ? "bg-amber-500 font-semibold text-white" : "bg-neutral-100 text-neutral-700"}`}
+            >
+              {b.label}
+            </Link>
+          ))}
+        </nav>
+        <p className="mb-3 text-xs text-neutral-500">
+          넣은 계정 {data.competitors.length}곳 중 {bandAccounts}곳의 글을 보는 중
+        </p>
         {top.length === 0 ? (
-          <Empty>최근 30일 게시물이 없어요.</Empty>
+          <Empty>{bandAccounts === 0 ? "이 팔로워 구간에 드는 계정이 없어요." : topMode === "lift" ? "평소와 비교할 만큼 글이 쌓인 계정이 없어요." : "최근 30일 게시물이 없어요."}</Empty>
         ) : (
           <ol className="space-y-3">
             {top.map((p, i) => (
@@ -244,13 +290,21 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
                   </div>
                   <p className="mt-0.5 line-clamp-2 text-sm text-neutral-800">{p.caption.split("\n")[0]}</p>
                   <div className="mt-0.5 flex gap-3 text-xs text-neutral-600">
-                    <span className="font-semibold text-neutral-900">참여율 {pct(p.engagementRate)}</span>
+                    {topMode === "lift" && p.lift !== null && (
+                      <span className="font-semibold text-neutral-900">평소의 {p.lift.toFixed(1)}배</span>
+                    )}
+                    {topMode === "reach" && <span className="font-semibold text-neutral-900">반응 {num(p.engagement)}</span>}
                     <span>좋아요 {num(p.likeCount)}</span>
                     <span>댓글 {num(p.commentsCount)}</span>
                     <a href={p.permalink} target="_blank" rel="noreferrer" className="ml-auto text-neutral-500">
                       보기
                     </a>
                   </div>
+                  {topMode === "lift" && (
+                    <p className="mt-0.5 text-[11px] text-neutral-500">
+                      평소 평균 반응 {num(Math.round(p.ownerAvgEngagement))} → 이 글 {num(p.engagement)} · 팔로워 {num(data.followersByOwner[p.ownerUsername] ?? 0)}명
+                    </p>
+                  )}
                   <Link
                     href={`/inspire/${encodeURIComponent(competitorIdByOwner[p.ownerUsername])}/${encodeURIComponent(p.id)}`}
                     className="mt-1.5 inline-block rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700"

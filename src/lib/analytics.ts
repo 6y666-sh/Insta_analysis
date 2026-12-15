@@ -48,6 +48,55 @@ export function topPosts(posts: Post[], followersByOwner: Record<string, number>
     .slice(0, n);
 }
 
+/** 인기 게시물 정렬 기준: 많이 반응한 글 / 평소보다 잘된 글 */
+export type TopPostMode = "reach" | "lift";
+
+export interface ScoredPost extends RankedPost {
+  /** 그 계정의 같은 기간 게시물 평균 반응(좋아요+댓글) */
+  ownerAvgEngagement: number;
+  /** 평소 대비 몇 배인지. 평균이 0이면 null */
+  lift: number | null;
+}
+
+/**
+ * 인기 게시물 TOP N (계정 규모 상관없이 고르는 두 가지 방식)
+ * - reach: 좋아요+댓글 합계가 큰 순
+ * - lift: 그 계정의 평소(같은 기간 게시물 평균) 반응 대비 몇 배인지 순.
+ *   비교할 글이 너무 적으면 "평소"를 알 수 없으니 계정 게시물이 minPosts개 미만이면 뺍니다.
+ */
+export function rankPosts(
+  posts: Post[],
+  followersByOwner: Record<string, number>,
+  mode: TopPostMode,
+  n = 10,
+  minPosts = 3,
+): ScoredPost[] {
+  const byOwner = new Map<string, { sum: number; count: number }>();
+  for (const p of posts) {
+    const s = byOwner.get(p.ownerUsername) ?? { sum: 0, count: 0 };
+    s.sum += engagement(p);
+    s.count += 1;
+    byOwner.set(p.ownerUsername, s);
+  }
+  const scored = posts.map((p): ScoredPost => {
+    const s = byOwner.get(p.ownerUsername)!;
+    const avg = s.sum / s.count;
+    const e = engagement(p);
+    return {
+      ...p,
+      engagement: e,
+      engagementRate: engagementRate(p, followersByOwner[p.ownerUsername] ?? 0),
+      ownerAvgEngagement: avg,
+      lift: avg > 0 ? e / avg : null,
+    };
+  });
+  if (mode === "reach") return scored.sort((a, b) => b.engagement - a.engagement).slice(0, n);
+  return scored
+    .filter((p) => p.lift !== null && byOwner.get(p.ownerUsername)!.count >= minPosts)
+    .sort((a, b) => b.lift! - a.lift! || b.engagement - a.engagement)
+    .slice(0, n);
+}
+
 const HASHTAG_RE = /#([\p{L}\p{N}_]+)/gu;
 
 export function extractHashtags(caption: string): string[] {

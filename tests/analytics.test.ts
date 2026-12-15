@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestHashtags, contentTypeStats, extractHashtags, followerChange, hashtagStats, topPosts, weeklyPostCounts } from "@/lib/analytics";
+import { bestHashtags, contentTypeStats, extractHashtags, followerChange, hashtagStats, rankPosts, topPosts, weeklyPostCounts } from "@/lib/analytics";
 import type { Post } from "@/lib/types";
 
 const post = (o: Partial<Post>): Post => ({
@@ -57,5 +57,31 @@ describe("분석", () => {
     ];
     expect(followerChange(snaps, "2026-12-01", "2026-12-06")).toEqual({ start: 100, end: 120, delta: 20 });
     expect(followerChange(snaps, "2027-01-01", "2027-01-02").delta).toBeNull();
+  });
+});
+
+describe("rankPosts: 인기 게시물 두 가지 기준", () => {
+  // 큰 계정: 평소 1000 안팎, 작은 계정: 평소 50인데 한 글이 300
+  const posts = [
+    post({ id: "b1", ownerUsername: "big", likeCount: 1000 }),
+    post({ id: "b2", ownerUsername: "big", likeCount: 1100 }),
+    post({ id: "b3", ownerUsername: "big", likeCount: 900 }),
+    post({ id: "s1", ownerUsername: "small", likeCount: 30 }),
+    post({ id: "s2", ownerUsername: "small", likeCount: 30 }),
+    post({ id: "s3", ownerUsername: "small", likeCount: 300 }),
+    post({ id: "t1", ownerUsername: "tiny", likeCount: 500 }),
+  ];
+  const followers = { big: 100000, small: 2000, tiny: 500 };
+
+  it("많이 반응한 글: 좋아요+댓글 합계 순이라 큰 계정이 앞에", () => {
+    const top = rankPosts(posts, followers, "reach", 3);
+    expect(top.map((p) => p.id)).toEqual(["b2", "b1", "b3"]);
+  });
+
+  it("평소보다 잘된 글: 계정 평균 대비 배수 순, 글이 3개 미만인 계정은 빠짐", () => {
+    const top = rankPosts(posts, followers, "lift", 10);
+    expect(top[0].id).toBe("s3");
+    expect(top[0].lift).toBeCloseTo(300 / 120);
+    expect(top.some((p) => p.ownerUsername === "tiny")).toBe(false);
   });
 });
