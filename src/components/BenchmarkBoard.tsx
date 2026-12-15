@@ -25,6 +25,7 @@ export function BenchmarkBoard({
   category,
   band,
   canCollect,
+  keep = "",
 }: {
   rows: BoardRow[];
   me: AccountAnalysis;
@@ -32,6 +33,8 @@ export function BenchmarkBoard({
   category: Category;
   band: FollowerBand;
   canCollect: boolean;
+  /** 다른 칸의 선택(예: 인기 게시물 탭)을 유지할 쿼리 문자열, "&a=b" 꼴 */
+  keep?: string;
 }) {
   const shown = rows.filter((r) => inBand(r.followers, band));
   const hidden = rows.length - shown.length;
@@ -41,7 +44,7 @@ export function BenchmarkBoard({
     const vals = collected.map((r) => col.value(r.analysis!)).filter((v): v is number => v !== null);
     return vals.length >= 2 ? Math.max(...vals) : null;
   });
-  const href = (c: Category, b: FollowerBand) => `/analysis?bc=${c}&band=${b}`;
+  const href = (c: Category, b: FollowerBand) => `/analysis?bc=${c}&band=${b}${keep}`;
 
   return (
     <Card title="🏆 업종별 잘된 가게" subtitle="운영자가 고른 계정들의 최근 30일 공개 지표 · 가게 이름을 누르면 자세한 분석이 열려요">
