@@ -20,7 +20,7 @@ export default async function InspirePage({ params }: { params: Promise<{ compet
   return (
     <div className="space-y-4">
       <Link href="/analysis" className="text-sm text-neutral-500">
-        ← 경쟁 비교로
+        ← 계정 분석으로
       </Link>
       <PageTitle title="비슷한 콘텐츠 만들기" desc="잘 된 이유(패턴)만 가져와서 우리 가게 게시물로 새로 만들어요. 사진과 문장은 베끼지 않아요." />
 

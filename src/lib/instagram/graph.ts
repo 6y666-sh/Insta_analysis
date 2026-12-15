@@ -41,6 +41,8 @@ interface RawMedia {
   permalink?: string;
   timestamp: string;
   view_count?: number;
+  media_url?: string;
+  thumbnail_url?: string;
 }
 
 export function toContentType(m: Pick<RawMedia, "media_type" | "media_product_type">): ContentType {
@@ -60,7 +62,14 @@ function toPost(m: RawMedia, owner: string): Post {
     commentsCount: m.comments_count ?? 0,
     viewCount: m.view_count ?? null,
     permalink: m.permalink ?? `https://www.instagram.com/${owner}/`,
+    imageUrl: imageUrlOf(m),
   };
+}
+
+/** 썸네일로 쓸 이미지 주소: 영상은 thumbnail_url, 사진·카드뉴스는 media_url. 저작권 음원 영상 등은 비어 있을 수 있어요 */
+function imageUrlOf(m: RawMedia): string | null {
+  if (m.media_type === "VIDEO") return m.thumbnail_url ?? null;
+  return m.media_url ?? null;
 }
 
 const MEDIA_FIELDS = "id,caption,like_count,comments_count,media_type,media_product_type,permalink,timestamp";
@@ -70,7 +79,7 @@ export function discoveryErrorMessage(e: unknown): string {
   if (e instanceof GraphError) {
     // 110/2207013 등: 대상이 비즈니스·크리에이터 계정이 아니거나 아이디가 없음
     if (e.code === 110 || e.subcode === 2207013 || /cannot be found|not.*business/i.test(e.message)) {
-      return "이 계정은 비교할 수 없어요. 비즈니스·크리에이터 계정인지, 아이디가 맞는지 확인해 주세요.";
+      return "이 계정은 분석할 수 없어요. 비즈니스·크리에이터 계정인지, 아이디가 맞는지 확인해 주세요.";
     }
     if (e.code === 4 || e.code === 17 || e.code === 32 || e.code === 613) {
       return "인스타그램 호출 한도에 걸렸어요. 잠시 후 다시 시도해 주세요.";
@@ -81,39 +90,82 @@ export function discoveryErrorMessage(e: unknown): string {
 }
 
 /**
+ * Business Discovery에서 게시물마다 추가로 요청해 보는 필드.
+ * 계정·버전에 따라 일부가 거절(코드 100)될 수 있어, 거절되면 뒤에서부터 하나씩 빼고 다시 요청합니다.
+ * 한 번 통과한 조합은 기억해 두고 다음 호출부터 바로 씁니다.
+ */
+const OPTIONAL_DISCOVERY_FIELDS = ["media_url", "view_count", "thumbnail_url"];
+let acceptedOptionalFields: string[] | null = null;
+
+/** 테스트용: 기억해 둔 필드 조합 지우기 */
+export function resetDiscoveryFieldCache() {
+  acceptedOptionalFields = null;
+}
+
+/** 한 페이지에 요청할 게시물 수 (너무 크면 "데이터가 너무 많다"며 거절될 수 있어 나눠서 가져옵니다) */
+const DISCOVERY_PAGE_SIZE = 50;
+
+interface RawDiscovery {
+  business_discovery: {
+    id: string;
+    username: string;
+    name?: string;
+    profile_picture_url?: string;
+    followers_count?: number;
+    media_count?: number;
+    media?: { data: RawMedia[]; paging?: { cursors?: { after?: string } } };
+  };
+}
+
+/**
  * Business Discovery: 내 IG 비즈니스 계정 토큰으로 다른 비즈니스·크리에이터 계정의 공개 지표 조회.
- * view_count는 계정·버전에 따라 거절될 수 있어, 실패하면 빼고 한 번 더 요청합니다.
+ * maxPosts만큼 최근 게시물을 페이지를 넘겨 가며 가져옵니다 (처음 등록할 때 100개, 매일 수집은 30개).
  */
 export async function businessDiscovery(
   myIgUserId: string,
   accessToken: string,
   username: string,
-  mediaLimit = 30,
+  maxPosts = 30,
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ profile: Profile; posts: Post[] }> {
-  const run = async (mediaFields: string) => {
-    const fields = `business_discovery.username(${username}){id,username,name,profile_picture_url,followers_count,media_count,media.limit(${mediaLimit}){${mediaFields}}}`;
-    return graphGet<{
-      business_discovery: {
-        id: string;
-        username: string;
-        name?: string;
-        profile_picture_url?: string;
-        followers_count?: number;
-        media_count?: number;
-        media?: { data: RawMedia[] };
-      };
-    }>(myIgUserId, { fields, access_token: accessToken }, fetchImpl);
+  const request = (mediaFields: string, limit: number, after: string | null) => {
+    const media = `media.limit(${limit})${after ? `.after(${after})` : ""}{${mediaFields}}`;
+    const fields = `business_discovery.username(${username}){id,username,name,profile_picture_url,followers_count,media_count,${media}}`;
+    return graphGet<RawDiscovery>(myIgUserId, { fields, access_token: accessToken }, fetchImpl);
   };
 
-  let body;
-  try {
-    body = await run(`${MEDIA_FIELDS},view_count`);
-  } catch (e) {
-    if (e instanceof GraphError && e.code === 100) body = await run(MEDIA_FIELDS);
-    else throw e;
+  // 첫 페이지: 추가 필드가 거절되면 하나씩 빼며 다시 시도
+  let optional = acceptedOptionalFields ?? OPTIONAL_DISCOVERY_FIELDS;
+  const firstLimit = Math.min(maxPosts, DISCOVERY_PAGE_SIZE);
+  let body: RawDiscovery;
+  for (;;) {
+    try {
+      body = await request([MEDIA_FIELDS, ...optional].join(","), firstLimit, null);
+      acceptedOptionalFields = optional;
+      break;
+    } catch (e) {
+      if (e instanceof GraphError && e.code === 100 && optional.length > 0) {
+        optional = optional.slice(0, -1);
+        continue;
+      }
+      throw e;
+    }
   }
+  const mediaFields = [MEDIA_FIELDS, ...optional].join(",");
+
   const bd = body.business_discovery;
+  const raw: RawMedia[] = [...(bd.media?.data ?? [])];
+  let after = bd.media?.paging?.cursors?.after ?? null;
+  while (raw.length < maxPosts && after && (bd.media?.data?.length ?? 0) > 0) {
+    const page = await request(mediaFields, Math.min(maxPosts - raw.length, DISCOVERY_PAGE_SIZE), after);
+    const data = page.business_discovery.media?.data ?? [];
+    if (data.length === 0) break;
+    raw.push(...data);
+    const next = page.business_discovery.media?.paging?.cursors?.after ?? null;
+    if (next === after) break;
+    after = next;
+  }
+
   return {
     profile: {
       igUserId: bd.id,
@@ -123,7 +175,7 @@ export async function businessDiscovery(
       followersCount: bd.followers_count ?? 0,
       mediaCount: bd.media_count ?? 0,
     },
-    posts: (bd.media?.data ?? []).map((m) => toPost(m, bd.username)),
+    posts: raw.slice(0, maxPosts).map((m) => toPost(m, bd.username)),
   };
 }
 

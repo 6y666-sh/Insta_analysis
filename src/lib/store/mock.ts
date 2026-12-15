@@ -182,7 +182,8 @@ function seedBenchmarks(db: MockDb, now: Date) {
         days: 60,
         now,
         postsPerWeek: 4 + (i % 3),
-        baseFollowers: 9000 + i * 7000,
+        // 인기 가게 숨기기 필터를 체험할 수 있게 규모를 넓게 (6천 ~ 7만 명)
+        baseFollowers: [6000, 18000, 32000, 70000][i],
         mix: mixes[i],
         displayName: name,
       });
@@ -269,6 +270,8 @@ export class MockStore implements Store {
     }
   }
   async saveCompetitorData(competitorId: string, date: string, profile: Profile, posts: Post[]) {
+    const row = db().competitors.get(competitorId);
+    if (row) row.refreshedAt = new Date().toISOString();
     const snaps = db().competitorSnapshots.get(competitorId) ?? new Map();
     snaps.set(date, { date, followersCount: profile.followersCount, mediaCount: profile.mediaCount });
     db().competitorSnapshots.set(competitorId, snaps);
@@ -307,6 +310,8 @@ export class MockStore implements Store {
     }
   }
   async saveBenchmarkData(benchmarkId: string, date: string, profile: Profile, posts: Post[]) {
+    const bm = db().benchmarks.get(benchmarkId);
+    if (bm) bm.refreshedAt = new Date().toISOString();
     const snaps = db().benchmarkSnapshots.get(benchmarkId) ?? new Map();
     snaps.set(date, { date, followersCount: profile.followersCount, mediaCount: profile.mediaCount });
     db().benchmarkSnapshots.set(benchmarkId, snaps);

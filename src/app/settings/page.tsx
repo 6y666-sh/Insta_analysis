@@ -17,20 +17,22 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-4">
-      <PageTitle title="설정" desc="경쟁 가게 관리와 계정 연결" />
+      <PageTitle title="설정" desc="분석할 계정 관리와 인스타 연결" />
 
       <Link href="/automation" className="block rounded-2xl border border-neutral-200 bg-white p-4 text-sm shadow-sm">
         <div className="font-semibold text-neutral-900">콘텐츠 자동화 →</div>
         <div className="mt-0.5 text-xs text-neutral-500">기획·승인 카드·예약 발행·멈춤 상태를 한 화면에서 봐요</div>
       </Link>
 
-      <Card title={`경쟁 가게 (${competitors.length}/${MAX_COMPETITORS})`} subtitle="매일 새벽 3시에 공개 지표를 모아요. 등록한 날부터 그래프가 쌓여요.">
+      <Card title={`분석할 계정 (${competitors.length}/${MAX_COMPETITORS})`} subtitle="처음 넣을 때 최근 게시물 100개를 가져와 바로 분석하고, 매일 새벽 3시에 새 지표를 모아요. 팔로워 그래프는 넣은 날부터 쌓여요.">
         <ul className="mb-4 divide-y divide-neutral-100">
           {competitors.map((c) => (
             <li key={c.id} className="flex items-center gap-2 py-2.5">
               <Dot color={colorFor(c.colorSlot)} />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium text-neutral-900">{c.name ?? c.username}</div>
+                <Link href={`/analysis/${encodeURIComponent(c.id)}`} className="block truncate text-sm font-medium text-brand-700 underline">
+                  {c.name ?? c.username}
+                </Link>
                 <div className="text-xs text-neutral-500">
                   @{c.username} · {formatKstDateTime(c.createdAt)} 등록
                 </div>

@@ -30,16 +30,23 @@ describe("목업 모드 리포트", () => {
     }
   });
 
-  it("경쟁 가게는 3곳까지, 개인 계정은 거절", async () => {
+  it("분석할 계정은 10곳까지, 개인 계정은 거절, 처음 넣을 때 게시물을 넉넉히 가져옴", async () => {
     resetMockDb();
     const account = (await new MockStore().getAccount(DEMO_ACCOUNT_ID))!;
-    await expect(addCompetitor(account, "new_shop")).rejects.toThrow(UserFacingError);
     const store = new MockStore();
+    const start = (await store.listCompetitors(account.id)).length; // 데모 3곳
+    for (let i = start; i < 10; i++) await addCompetitor(account, `shop_${i}`);
+    await expect(addCompetitor(account, "new_shop")).rejects.toThrow("10곳까지");
     const [first] = await store.listCompetitors(account.id);
     await store.removeCompetitor(account.id, first.id);
-    await expect(addCompetitor(account, "personal_kim")).rejects.toThrow("비교할 수 없어요");
+    await expect(addCompetitor(account, "personal_kim")).rejects.toThrow("분석할 수 없어요");
     const c = await addCompetitor(account, "@New_Shop");
     expect(c.username).toBe("new_shop");
+    expect(c.colorSlot).toBe(first.colorSlot); // 빈 슬롯을 다시 씀
     expect((await store.getCompetitorSnapshots(c.id, "2000-01-01")).length).toBeGreaterThan(20);
+    // 30일보다 오래된 게시물도 들어와 있어야 함 (최근 게시물 최대 100개)
+    const posts = await store.getCompetitorPosts(c.id, "2000-01-01T00:00:00Z");
+    expect(posts.length).toBeLessThanOrEqual(100);
+    expect(posts.some((p) => Date.now() - new Date(p.timestamp).getTime() > 40 * 86400000)).toBe(true);
   });
 });
