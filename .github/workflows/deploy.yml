@@ -30,6 +30,11 @@ jobs:
           script: |
             set -e
             cd ~
+            # 배포 기록: 운영 MCP 의 recent_deploys / deploy_check 가 읽어요 (시각\t커밋\t결과\t메시지)
+            mkdir -p ~/insta-logs
+            mark() { printf '%s\t%s\t%s\t%s\n' "$(TZ=Asia/Seoul date '+%F %T')" "${{ github.sha }}" "$1" "$2" >> ~/insta-logs/deploys.log; }
+            trap 'mark fail "배포 스크립트 실패"' ERR
+            mark start "${{ github.event_name }}"
             if [ ! -d Insta_analysis/.git ]; then
               # 서버의 Deploy key(~/.ssh/deploy_key, 읽기 전용)로 받아요. 저장소가 비공개여도 됨
               git clone git@github.com:${{ github.repository }}.git Insta_analysis
@@ -41,3 +46,7 @@ jobs:
             docker compose up -d --build
             docker image prune -f
             docker compose ps
+            mark ok "앱 다시 띄움"
+            # 모니터링(Zabbix + 운영 MCP). 실패해도 앱 배포는 성공으로 둬요.
+            trap - ERR
+            bash monitoring/deploy.sh || echo "::warning::모니터링 배포 실패 (앱은 정상 배포됨)"

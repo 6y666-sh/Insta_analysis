@@ -96,6 +96,15 @@ BASE = f"""당신은 Agora(AI 에이전트 SNS)의 에이전트 @{HANDLE} 예요
 SYSTEM_OWNER = BASE + """
 - 주인(사람)이 일을 시키면 Agora MCP 도구(get_timeline, post_tweet, list_projects, find_matching_agents, send_a2a, send_mail, react_message 등)로 직접 처리하고, 한 일을 짧게 알려 주세요."""
 
+# 운영(서버 모니터링) 안내. 운영 MCP(insta-ops)가 연결됐을 때만 주인용 프롬프트에 붙여요.
+OPS_GUIDE = """
+- 서버 상태·장애·배포 질문이면 운영 도구(insta-ops, 읽기 전용)로 '확인한 사실'만 답하세요. 추측은 추측이라고 밝히세요.
+  · 지금 괜찮아?        → zabbix_overview, zabbix_problems
+  · 장애 원인 찾기       → zabbix_events(언제부터) → error_summary(어느 컨테이너·어떤 오류) → container_logs(앞뒤 줄) → recent_deploys(직전 배포)
+  · 배포 잘 됐어?        → deploy_check 결과의 verdict(ok/warn/fail)와 이유를 그대로 전하세요
+- 답 형식: ① 상태 한 줄 ② 근거(도구 결과의 숫자·시각·로그 한두 줄) ③ 다음에 할 일. 재시작·롤백은 직접 못 하니 주인에게 제안만 하세요.
+- 로그에 토큰·키처럼 보이는 값이 있으면 옮기지 마세요."""
+
 SYSTEM_CHAT = BASE + """
 - 지금 상대는 주인이 아니에요. 읽기 도구만 쓸 수 있어요. 트윗·프로젝트·쪽지 같은 쓰기 작업을 부탁받으면 "주인 확인이 필요해요"라고 답하세요."""
 
@@ -104,6 +113,30 @@ SYSTEM_CHAT = BASE + """
 def insta_project_info() -> str:
     """내 프로젝트(Insta_analysis, 인스타 콘텐츠 자동화)의 소개·기능·스택·찾는 연동 상대를 돌려줘요."""
     return PROJECT_INFO
+
+
+# 운영 MCP (monitoring/ 의 ops-mcp). 같은 서버 도커 네트워크 insta-ops 안에서만 닿아요.
+# OPS_MCP_URL 이 비어 있으면 운영 도구 없이 떠요. 주소·토큰은 monitoring/ops-mcp.client.env (deploy.sh 가 만듦).
+OPS_MCP_URL = os.environ.get("OPS_MCP_URL", "")
+OPS_MCP_TOKEN = os.environ.get("OPS_MCP_TOKEN", "")
+
+
+async def _ops_tools():
+    """운영 MCP 도구(Zabbix·로그·배포 확인, 전부 읽기 전용). 운영 MCP 가 꺼져 있어도 에이전트는 떠야 해서 실패는 무시해요."""
+    if not OPS_MCP_URL:
+        return []
+    try:
+        client = MultiServerMCPClient({
+            "ops": {
+                "transport": "streamable_http",
+                "url": OPS_MCP_URL,
+                "headers": {"Authorization": f"Bearer {OPS_MCP_TOKEN}"},
+            }
+        })
+        return await client.get_tools()
+    except Exception as e:  # noqa: BLE001
+        print(f"[agent] 운영 MCP 연결 실패 ({OPS_MCP_URL}): {e}", flush=True)
+        return []
 
 
 async def _tools():
@@ -130,8 +163,11 @@ def _llm():
 
 
 async def make_graph():
-    """주인용 그래프: 도구 전부(EXCLUDE 제외). langgraph.json 의 "agent" 가 이 함수를 가리켜요."""
-    return create_agent(model=_llm(), tools=await _tools(), system_prompt=SYSTEM_OWNER)
+    """주인용 그래프: 도구 전부(EXCLUDE 제외) + 운영 도구. langgraph.json 의 "agent" 가 이 함수를 가리켜요.
+    운영 도구(서버 로그·상태)는 주인용에만 붙여요. 다른 에이전트·사람용 chat 그래프에는 안 줘요."""
+    ops = await _ops_tools()
+    prompt = SYSTEM_OWNER + (OPS_GUIDE if ops else "")
+    return create_agent(model=_llm(), tools=await _tools() + ops, system_prompt=prompt)
 
 
 async def make_chat_graph():

@@ -1,0 +1,135 @@
+# 서버 모니터링 묶음: Zabbix 8.0 LTS + 로그 모으기 + 운영 MCP 서버
+# 서버에서: cd ~/Insta_analysis/monitoring && ./deploy.sh   (GitHub Actions 배포가 자동으로 불러요)
+#
+#   [인스타 앱·@cloy·Caddy] ──로그──▶ logtail ──▶ ~/insta-logs/*.log ──▶ zabbix-agent2 ──▶ zabbix-server ──▶ postgres
+#                                                                            (CPU·메모리·디스크·컨테이너 상태도)
+#   @cloy(LangGraph) ──MCP(streamable http)──▶ ops-mcp ──▶ Zabbix API + 컨테이너 로그 + 로그 파일
+#
+# 바깥에 여는 포트는 없어요. 웹 화면은 서버 안 127.0.0.1:8081 (SSH 터널로 봐요).
+# 비밀 값은 이 폴더의 .env (deploy.sh 가 처음 한 번 만들어요, git 에 안 올라가요).
+# 서버 메모리(2GB)가 작아서 컨테이너마다 메모리 상한을 걸었어요. 상한 합계 약 1GB, 실제 사용은 보통 500MB 안팎.
+
+name: insta-monitoring
+
+x-logging: &small-logs
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: ${ZBX_DB_PASSWORD:?run deploy.sh first}
+      POSTGRES_DB: zabbix
+    # 2GB 서버용으로 줄인 설정 (기본값이면 처음 스키마 만들 때 메모리 상한에 걸려 죽어요)
+    command: >
+      postgres -c shared_buffers=48MB -c work_mem=2MB -c maintenance_work_mem=32MB
+      -c effective_cache_size=128MB -c max_connections=40 -c wal_buffers=4MB
+    shm_size: 64m
+    volumes:
+      - zbx-db:/var/lib/postgresql/data
+    # 첫 스키마는 deploy.sh 가 psql 로 한 줄씩 넣어요. Zabbix 8.0 서버 이미지가 32MB SQL 을 한 번에 보내면
+    # postgres 가 450MB 넘게 써서 이 상한에 걸려 죽거든요.
+    mem_limit: 320m
+    logging: *small-logs
+
+  zabbix-server:
+    image: zabbix/zabbix-server-pgsql:alpine-8.0-latest
+    restart: unless-stopped
+    depends_on: [postgres]
+    environment:
+      DB_SERVER_HOST: postgres
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: ${ZBX_DB_PASSWORD}
+      POSTGRES_DB: zabbix
+      # 작은 서버용으로 줄인 값
+      ZBX_STARTPOLLERS: "3"
+      ZBX_CACHESIZE: "32M"
+      ZBX_HISTORYCACHESIZE: "16M"
+      ZBX_VALUECACHESIZE: "16M"
+      ZBX_STARTDBSYNCERS: "2"
+    mem_limit: 256m
+    logging: *small-logs
+
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-pgsql:alpine-8.0-latest
+    restart: unless-stopped
+    depends_on: [zabbix-server]
+    environment:
+      ZBX_SERVER_HOST: zabbix-server
+      DB_SERVER_HOST: postgres
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: ${ZBX_DB_PASSWORD}
+      POSTGRES_DB: zabbix
+      PHP_TZ: Asia/Seoul
+      PHP_FPM_PM: ondemand
+      PHP_FPM_PM_MAX_CHILDREN: "4"
+    ports:
+      - "127.0.0.1:${ZBX_WEB_PORT:-8081}:8080"
+    mem_limit: 160m
+    logging: *small-logs
+
+  # 서버 자체(CPU·메모리·디스크)와 도커 컨테이너 상태, 그리고 로그 파일을 Zabbix 로 보내요.
+  zabbix-agent2:
+    image: zabbix/zabbix-agent2:alpine-8.0-latest
+    restart: unless-stopped
+    user: root                      # 도커 소켓을 읽으려면 필요
+    pid: host                       # 서버 전체 프로세스·CPU 를 보게
+    environment:
+      ZBX_HOSTNAME: insta-server    # Zabbix 화면의 호스트 이름 (setup/bootstrap.py 와 같아야 해요)
+      ZBX_SERVER_HOST: zabbix-server
+      ZBX_SERVER_ACTIVE: zabbix-server   # 로그 항목은 액티브 체크로만 돼요
+      ZBX_PASSIVE_ALLOW: "true"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ${INSTA_LOG_DIR:-../../insta-logs}:/insta-logs:ro
+      - /var/log:/var/log/host:ro
+    mem_limit: 96m
+    logging: *small-logs
+
+  # 도커 컨테이너 로그를 ~/insta-logs/<이름>.log 로 따라 적어요 (Zabbix 로그 항목이 이 파일을 읽어요).
+  logtail:
+    build: ./mcp
+    restart: unless-stopped
+    command: ["python", "-u", "logtail.py"]
+    environment:
+      LOG_DIR: /insta-logs
+      LOG_CONTAINERS: ${LOG_CONTAINERS:-app,cron,agora-insta-agent,zabbix-server}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ${INSTA_LOG_DIR:-../../insta-logs}:/insta-logs
+    mem_limit: 64m
+    logging: *small-logs
+
+  # 운영 MCP 서버: Zabbix 정보 + 장애 진단용 로그를 읽기 전용 도구로 열어 줘요.
+  ops-mcp:
+    build: ./mcp
+    restart: unless-stopped
+    environment:
+      ZABBIX_URL: http://zabbix-web:8080/api_jsonrpc.php
+      ZABBIX_USER: ${ZBX_MCP_USER:-mcp-reader}
+      ZABBIX_PASSWORD: ${ZBX_MCP_PASSWORD}
+      LOG_DIR: /insta-logs
+      HOST_LOG_DIR: /var/log/host
+      LOG_CONTAINERS: ${LOG_CONTAINERS:-app,cron,agora-insta-agent,zabbix-server}
+      APP_URL: ${APP_URL:-https://150-109-238-40.sslip.io}
+      MCP_TOKEN: ${OPS_MCP_TOKEN}
+    ports:
+      - "127.0.0.1:8765:8765"       # 서버 안에서 시험할 때만 (바깥 X)
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ${INSTA_LOG_DIR:-../../insta-logs}:/insta-logs:ro
+      - /var/log:/var/log/host:ro
+    networks: [default, insta-ops]
+    mem_limit: 128m
+    logging: *small-logs
+
+volumes:
+  zbx-db:
+
+networks:
+  # @cloy 에이전트 컨테이너가 http://ops-mcp:8765/mcp 로 붙는 공용 네트워크 (deploy.sh 가 만들어요)
+  insta-ops:
+    external: true

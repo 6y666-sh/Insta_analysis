@@ -9,3 +9,7 @@ node_modules
 automation-data*
 *.tsbuildinfo
 npm-debug.log*
+# 앱 이미지에 필요 없는 폴더 (서버에선 이 안에 .env 비밀 파일이 있어요)
+agent
+monitoring
+**/.env
