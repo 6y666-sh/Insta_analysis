@@ -94,4 +94,8 @@ export interface Store {
 
   // 예약 발행할 완성 이미지(JPEG). 인스타 서버가 가져갈 수 있게 기한이 있는 주소를 돌려줘요
   savePublishImage(accountId: string, bytes: Uint8Array, expiresInSec: number): Promise<{ url: string }>;
+
+  // 서비스 전체 설정 (예: 기능별 AI 모델). 값이 없으면 null
+  getAppSetting(key: string): Promise<unknown>;
+  saveAppSetting(key: string, value: unknown): Promise<void>;
 }

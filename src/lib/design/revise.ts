@@ -1,4 +1,4 @@
-import { AI_MODEL } from "@/lib/config";
+import { modelFor, noteFallback, trackUsage } from "@/lib/ai/models";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
@@ -29,18 +29,23 @@ export async function reviseTexts(template: TemplateId, texts: Record<string, st
     const tone = TONES[normalizeTone(profile?.tone)];
     const fields = TEMPLATES[template].fields.map((f) => ({ key: f.key, 설명: f.label, max: f.max, 지금: texts[f.key] ?? "" }));
     const response = await new Anthropic().beta.messages.parse({
-      model: AI_MODEL,
+      model: await modelFor("revise"),
       max_tokens: 4000,
       system: SYSTEM,
       output_config: { effort: "low", format: betaZodOutputFormat(ReviseSchema) },
       messages: [{ role: "user", content: JSON.stringify({ 요청: clean, 말투: { 이름: tone.label, 설명: tone.guide }, 쓰면안되는말: profile?.bannedWords ?? [], 칸: fields }) }],
     });
-    if (response.stop_reason === "refusal" || !response.parsed_output) return ruleRevise(texts, clean);
+    trackUsage(response.usage);
+    if (response.stop_reason === "refusal" || !response.parsed_output) {
+      noteFallback();
+      return ruleRevise(texts, clean);
+    }
     const out = { ...texts };
     for (const f of response.parsed_output.fields) if (f.key in out) out[f.key] = applyStyle(f.value, profile);
     return out;
   } catch (e) {
     console.error("글 고치기 실패, 규칙으로 대체합니다", e);
+    noteFallback();
     return ruleRevise(texts, clean);
   }
 }

@@ -15,7 +15,8 @@ import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { AI_MODEL } from "@/lib/config";
+// 이 스크립트는 Haiku와 외부 모델을 비교해요 (앱의 기능별 모델 설정과 별개)
+const AI_MODEL = "claude-haiku-5-5";
 import { getStore } from "@/lib/store";
 import { loadAccountData } from "@/lib/data";
 import { addDays, kstDate, weekStartOf } from "@/lib/dates";

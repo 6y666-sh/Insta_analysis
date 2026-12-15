@@ -34,5 +34,4 @@ export function aiEnabled(): boolean {
   return !isMockMode() || process.env.MOCK_AI === "true";
 }
 
-/** 앱의 모든 AI 호출에 쓰는 모델. 사용자 요청(2026-12-12)으로 Haiku만 사용해요. */
-export const AI_MODEL = "claude-haiku-5-5";
+// AI 모델은 기능마다 달라요: src/lib/ai/models.ts (기본값 + 설정 화면에서 바꾼 값)

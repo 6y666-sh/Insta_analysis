@@ -1,4 +1,4 @@
-import { AI_MODEL } from "@/lib/config";
+import { modelFor, trackUsage } from "@/lib/ai/models";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
@@ -214,12 +214,13 @@ export type PlanGenerator = (prompt: { system: string; user: string }) => Promis
 export const claudeGenerator: PlanGenerator = async ({ system, user }) => {
   const client = new Anthropic();
   const response = await client.beta.messages.parse({
-    model: AI_MODEL,
+    model: await modelFor("automationPlan"),
     max_tokens: 8000,
     system,
     output_config: { effort: "medium", format: betaZodOutputFormat(CalendarSchema) },
     messages: [{ role: "user", content: user }],
   });
+  trackUsage(response.usage);
   if (response.stop_reason === "refusal") return null;
   return response.parsed_output;
 };

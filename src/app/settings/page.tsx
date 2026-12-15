@@ -7,13 +7,15 @@ import { formatKstDateTime } from "@/lib/dates";
 import { CATEGORY_LABEL, type Category } from "@/lib/types";
 import { Card, Dot, PageTitle } from "@/components/ui";
 import { AddCompetitorForm } from "@/components/AddCompetitorForm";
+import { AiModelSettingsForm } from "@/components/AiModelSettingsForm";
+import { canEditAiSettings, getAiModelSettings } from "@/lib/ai/models";
 import { disconnectAction, removeCompetitorAction, updateCategoryAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const account = await requireAccount();
-  const competitors = await getStore().listCompetitors(account.id);
+  const [competitors, aiModels] = await Promise.all([getStore().listCompetitors(account.id), getAiModelSettings()]);
 
   return (
     <div className="space-y-4">
@@ -68,6 +70,18 @@ export default async function SettingsPage() {
           </select>
           <button className="rounded-xl bg-ig px-4 text-sm font-semibold text-white">저장</button>
         </form>
+      </Card>
+
+      <Card
+        title="AI 모델"
+        subtitle="기능마다 Haiku(싸고 빠름)와 Sonnet(더 꼼꼼함) 중 골라요. 서비스 전체에 적용돼요."
+        action={
+          <Link href="/settings/ai-compare" className="shrink-0 rounded-lg border border-neutral-300 px-2.5 py-1 text-xs text-neutral-700">
+            결과 비교
+          </Link>
+        }
+      >
+        <AiModelSettingsForm settings={aiModels} canEdit={canEditAiSettings(account)} />
       </Card>
 
       <Card title="인스타 연결">
