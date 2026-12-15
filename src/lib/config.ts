@@ -3,7 +3,7 @@
  * 실제 Meta·Supabase 키 없이도 모든 화면을 예시 데이터로 볼 수 있게 하기 위함입니다.
  */
 export function isMockMode(): boolean {
-  return process.env.MOCK_MODE !== "false";
+  return (process.env.MOCK_MODE ?? "").trim().toLowerCase() !== "false";
 }
 
 /** 분석할 계정 최대 개수 (매일 1번 수집, Business Discovery 호출 수 = 계정 수) */
@@ -24,3 +24,15 @@ export function appUrl(): string {
 export function graphVersion(): string {
   return process.env.META_GRAPH_VERSION ?? "v26.0";
 }
+
+/**
+ * AI(Claude) 호출을 할지. 키가 있어야 하고, 목업 모드에서는 꺼져요.
+ * 단, MOCK_AI=true면 예시 데이터 그대로 AI 결과를 체험해 볼 수 있어요 (API 비용 발생).
+ */
+export function aiEnabled(): boolean {
+  if (!process.env.ANTHROPIC_API_KEY) return false;
+  return !isMockMode() || process.env.MOCK_AI === "true";
+}
+
+/** 앱의 모든 AI 호출에 쓰는 모델. 사용자 요청(2026-12-12)으로 Haiku만 사용해요. */
+export const AI_MODEL = "claude-haiku-5-5";

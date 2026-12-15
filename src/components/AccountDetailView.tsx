@@ -145,7 +145,7 @@ export function AccountDetailView(props: AccountDetailProps) {
                   {props.competitorId && (
                     <Link
                       href={`/inspire/${encodeURIComponent(props.competitorId)}/${encodeURIComponent(p.id)}`}
-                      className="mt-1 inline-block rounded-lg bg-blue-50 px-2 py-1 text-[11px] font-medium text-blue-700"
+                      className="mt-1 inline-block rounded-lg bg-brand-50 px-2 py-1 text-[11px] font-medium text-brand-700"
                     >
                       ✨ 우리 버전 만들기
                     </Link>

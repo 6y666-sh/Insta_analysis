@@ -53,7 +53,7 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
                   </span>
                 </div>
                 <div className="mt-1 h-1.5 rounded-full bg-neutral-100">
-                  <div className="h-1.5 rounded-full bg-blue-500" style={{ width: `${Math.max(6, (t.score / maxScore) * 100)}%` }} />
+                  <div className="h-1.5 rounded-full bg-brand-500" style={{ width: `${Math.max(6, (t.score / maxScore) * 100)}%` }} />
                 </div>
               </li>
             ))}
@@ -68,10 +68,10 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
           return (
             <article key={r.id} className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="rounded-full bg-neutral-900 px-2 py-0.5 font-semibold text-white">
+                <span className="rounded-full bg-ig px-2 py-0.5 font-semibold text-white">
                   {FORMAT_ICON[r.format]} {CONTENT_TYPE_LABEL[r.format]}
                 </span>
-                <span className={`rounded-full px-2 py-0.5 font-semibold ${r.slot === "try" ? "bg-emerald-50 text-emerald-700" : r.slot === "input" ? "bg-amber-50 text-amber-800" : "bg-blue-50 text-blue-700"}`}>{SLOT_LABEL[r.slot]}</span>
+                <span className={`rounded-full px-2 py-0.5 font-semibold ${r.slot === "try" ? "bg-emerald-50 text-emerald-700" : r.slot === "input" ? "bg-amber-50 text-amber-800" : "bg-brand-50 text-brand-700"}`}>{SLOT_LABEL[r.slot]}</span>
                 {done && <span className="rounded-full bg-emerald-600 px-2 py-0.5 font-semibold text-white">완성 ✓</span>}
               </div>
               <h2 className="mt-2 text-lg font-bold text-neutral-900">
@@ -85,7 +85,7 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
                 <ul className="mt-1 space-y-0.5">
                   {r.refs.map((ref) => (
                     <li key={ref.permalink} className="truncate text-xs">
-                      <a href={ref.permalink} target="_blank" rel="noreferrer" className="text-blue-700">
+                      <a href={ref.permalink} target="_blank" rel="noreferrer" className="text-brand-700">
                         근거 게시물: {ref.label}
                         {ref.liftText ? ` (${ref.liftText})` : ""} ↗
                       </a>
@@ -94,7 +94,7 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
                 </ul>
               )}
               <div className="mt-3 flex gap-2">
-                <Link href={`/create/${r.id}`} className="flex-1 rounded-xl bg-blue-600 px-3 py-2.5 text-center text-sm font-bold text-white">
+                <Link href={`/create/${r.id}`} className="flex-1 rounded-xl bg-brand-600 px-3 py-2.5 text-center text-sm font-bold text-white">
                   {done ? "완성본 열어서 고치기" : k.photos ? `사진 올리고 만들기 (${k.photos}장)` : "바로 만들기"}
                 </Link>
                 {!done && (
@@ -109,7 +109,7 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
         })}
       </section>
 
-      <Link href="/calendar" className="block text-right text-sm text-blue-700">
+      <Link href="/calendar" className="block text-right text-sm text-brand-700">
         한 달 달력으로 보기 →
       </Link>
 

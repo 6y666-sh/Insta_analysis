@@ -8,13 +8,13 @@ export function DraftView({ draft }: { draft: ContentDraft }) {
   const [copied, setCopied] = useState(false);
   const full = `${draft.caption}\n\n${draft.hashtags.map((t) => `#${t}`).join(" ")}`;
   return (
-    <div className="mt-3 space-y-3 rounded-xl border border-blue-100 bg-blue-50/40 p-3">
+    <div className="mt-3 space-y-3 rounded-xl border border-brand-100 bg-brand-50/40 p-3">
       <div>
-        <div className="text-xs font-semibold text-blue-700">캡션</div>
+        <div className="text-xs font-semibold text-brand-700">캡션</div>
         <p className="mt-1 whitespace-pre-line rounded-lg bg-white p-2.5 text-sm text-neutral-800">
           {draft.caption}
           {"\n\n"}
-          <span className="text-blue-700">{draft.hashtags.map((t) => `#${t}`).join(" ")}</span>
+          <span className="text-brand-700">{draft.hashtags.map((t) => `#${t}`).join(" ")}</span>
         </p>
         <button
           type="button"
@@ -34,7 +34,7 @@ export function DraftView({ draft }: { draft: ContentDraft }) {
 
       {draft.reelScript && (
         <div>
-          <div className="text-xs font-semibold text-blue-700">릴스 대본</div>
+          <div className="text-xs font-semibold text-brand-700">릴스 대본</div>
           <ol className="mt-1 space-y-1.5">
             {draft.reelScript.map((s, i) => (
               <li key={i} className="grid grid-cols-[3.8rem_1fr] gap-2 rounded-lg bg-white p-2 text-sm">
@@ -51,7 +51,7 @@ export function DraftView({ draft }: { draft: ContentDraft }) {
 
       {draft.slides && (
         <div>
-          <div className="text-xs font-semibold text-blue-700">카드뉴스 구성</div>
+          <div className="text-xs font-semibold text-brand-700">카드뉴스 구성</div>
           <ol className="mt-1 space-y-1 text-sm text-neutral-800">
             {draft.slides.map((s, i) => (
               <li key={i} className="rounded-lg bg-white p-2">
@@ -63,7 +63,7 @@ export function DraftView({ draft }: { draft: ContentDraft }) {
       )}
 
       <div>
-        <div className="text-xs font-semibold text-blue-700">촬영 목록</div>
+        <div className="text-xs font-semibold text-brand-700">촬영 목록</div>
         <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-neutral-800">
           {draft.shotList.map((s, i) => (
             <li key={i}>{s}</li>

@@ -19,13 +19,18 @@ export default async function SettingsPage() {
     <div className="space-y-4">
       <PageTitle title="설정" desc="분석할 계정 관리와 인스타 연결" />
 
+      <Link href="/automation" className="block rounded-2xl border border-neutral-200 bg-white p-4 text-sm shadow-sm">
+        <div className="font-semibold text-neutral-900">콘텐츠 자동화 →</div>
+        <div className="mt-0.5 text-xs text-neutral-500">기획·승인 카드·예약 발행·멈춤 상태를 한 화면에서 봐요</div>
+      </Link>
+
       <Card title={`분석할 계정 (${competitors.length}/${MAX_COMPETITORS})`} subtitle="처음 넣을 때 최근 게시물 100개를 가져와 바로 분석하고, 매일 새벽 3시에 새 지표를 모아요. 팔로워 그래프는 넣은 날부터 쌓여요.">
         <ul className="mb-4 divide-y divide-neutral-100">
           {competitors.map((c) => (
             <li key={c.id} className="flex items-center gap-2 py-2.5">
               <Dot color={colorFor(c.colorSlot)} />
               <div className="min-w-0 flex-1">
-                <Link href={`/analysis/${encodeURIComponent(c.id)}`} className="block truncate text-sm font-medium text-blue-700 underline">
+                <Link href={`/analysis/${encodeURIComponent(c.id)}`} className="block truncate text-sm font-medium text-brand-700 underline">
                   {c.name ?? c.username}
                 </Link>
                 <div className="text-xs text-neutral-500">
@@ -47,7 +52,7 @@ export default async function SettingsPage() {
       </Card>
 
       <Card title="가게 정보" subtitle="메뉴·말투·찍을 수 있는 것. 게시물을 만들 때 써요.">
-        <Link href="/onboarding" className="block rounded-xl bg-neutral-900 py-2.5 text-center text-sm font-semibold text-white">
+        <Link href="/onboarding" className="block rounded-xl bg-ig py-2.5 text-center text-sm font-semibold text-white">
           가게 정보 보기·고치기
         </Link>
       </Card>
@@ -61,7 +66,7 @@ export default async function SettingsPage() {
               </option>
             ))}
           </select>
-          <button className="rounded-xl bg-neutral-900 px-4 text-sm font-semibold text-white">저장</button>
+          <button className="rounded-xl bg-ig px-4 text-sm font-semibold text-white">저장</button>
         </form>
       </Card>
 

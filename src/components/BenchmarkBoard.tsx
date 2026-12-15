@@ -106,8 +106,8 @@ export function BenchmarkBoard({
               </tr>
             </thead>
             <tbody>
-              <tr className="border-t border-neutral-100 bg-blue-50/50">
-                <td className="sticky left-0 max-w-[130px] truncate bg-blue-50 py-2 pr-2 font-medium text-neutral-900">{myLabel}</td>
+              <tr className="border-t border-neutral-100 bg-brand-50/50">
+                <td className="sticky left-0 max-w-[130px] truncate bg-brand-50 py-2 pr-2 font-medium text-neutral-900">{myLabel}</td>
                 <td className="whitespace-nowrap py-2 pl-3 text-right text-neutral-700">{num(me.followers)}명</td>
                 {cols.map((c) => (
                   <td key={c.title} className="whitespace-nowrap py-2 pl-3 text-right text-neutral-700">
@@ -119,7 +119,7 @@ export function BenchmarkBoard({
               {shown.map((r) => (
                 <tr key={r.benchmark.id} className="border-t border-neutral-100">
                   <td className="sticky left-0 max-w-[130px] bg-white py-2 pr-2">
-                    <Link href={`/analysis/b/${encodeURIComponent(r.benchmark.id)}`} className="block truncate font-medium text-blue-700 underline">
+                    <Link href={`/analysis/b/${encodeURIComponent(r.benchmark.id)}`} className="block truncate font-medium text-brand-700 underline">
                       {r.benchmark.name ?? r.benchmark.username}
                     </Link>
                     <div className="truncate text-[11px] text-neutral-500">

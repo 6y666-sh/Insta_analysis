@@ -26,14 +26,14 @@ export function ToneMine({ checked, defaultSample }: { checked: boolean; default
 
   return (
     <div className="sm:col-span-2">
-      <label ref={ref} className="flex cursor-pointer items-start gap-2 rounded-xl border border-neutral-200 p-3 has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50">
-        <input type="radio" name="tone" value="mine" defaultChecked={checked} className="mt-1 h-4 w-4 shrink-0 accent-blue-600" />
+      <label ref={ref} className="flex cursor-pointer items-start gap-2 rounded-xl border border-neutral-200 p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
+        <input type="radio" name="tone" value="mine" defaultChecked={checked} className="mt-1 h-4 w-4 shrink-0 accent-brand-600" />
         <span className="min-w-0 text-sm text-neutral-900">
           <span className="font-semibold">맞는 말투가 없나요?</span>
-          <span className="mt-0.5 block font-semibold text-blue-700">내 평소 글 붙여넣기</span>
+          <span className="mt-0.5 block font-semibold text-brand-700">내 평소 글 붙여넣기</span>
         </span>
       </label>
-      <div className={on ? "mt-2 rounded-xl border border-blue-200 bg-white p-3" : "hidden"}>
+      <div className={on ? "mt-2 rounded-xl border border-brand-200 bg-white p-3" : "hidden"}>
         <p className="text-xs text-neutral-500">예전에 올린 게시물 글 1~2개를 넣어 주세요. 문장 길이·끝맺음·이모지 습관을 따라 써요.</p>
         <textarea
           name="toneSample"

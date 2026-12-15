@@ -1,9 +1,10 @@
+import { AI_MODEL } from "@/lib/config";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { Category, ContentType } from "../types";
 import { CATEGORY_LABEL, CONTENT_TYPE_LABEL } from "../types";
-import { isMockMode } from "../config";
+import { aiEnabled } from "../config";
 import { kstParts, weekStartOf } from "../dates";
 import { getStore } from "../store";
 import { firstLineOf, hookStyleOf } from "../inspire/features";
@@ -138,7 +139,7 @@ const SYSTEM = `당신은 동네 소상공인(카페·네일숍·뷰티숍) 인�
 
 /** 키가 있으면 AI가 공식 이름·설명·구성 순서를 근거 게시물에 맞게 다듬습니다 (업종별 주 1번) */
 async function refineWithAi(formulas: Formula[], category: Category): Promise<Formula[] | null> {
-  if (isMockMode() || !process.env.ANTHROPIC_API_KEY || formulas.length === 0) return null;
+  if (!aiEnabled() || formulas.length === 0) return null;
   try {
     const client = new Anthropic();
     const payload = {
@@ -153,11 +154,9 @@ async function refineWithAi(formulas: Formula[], category: Category): Promise<Fo
       })),
     };
     const response = await client.beta.messages.parse({
-      model: process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5-5",
+      model: AI_MODEL,
       max_tokens: 16000,
       system: SYSTEM,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
       output_config: { effort: "medium", format: betaZodOutputFormat(RefineSchema) },
       messages: [{ role: "user", content: JSON.stringify(payload) }],
     });

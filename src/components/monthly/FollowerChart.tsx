@@ -34,7 +34,7 @@ export function FollowerChart({ series, events }: { series: { date: string; foll
           {label(series[i].date)}
         </text>
       ))}
-      <path d={path} fill="none" stroke="#257de0" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d={path} fill="none" stroke="#c13584" strokeWidth="2.5" strokeLinejoin="round" />
       {events.map((e, n) => {
         // 게시 다음 날 늘어난 지점에 번호
         const i = idx.get(series.find((s) => s.date > e.date)?.date ?? "") ?? null;
@@ -44,12 +44,12 @@ export function FollowerChart({ series, events }: { series: { date: string; foll
         const ly = Math.max(12, py - 20);
         return (
           <g key={e.postId}>
-            <line x1={px} x2={px} y1={py} y2={ly + 8} stroke="#257de0" strokeDasharray="2 2" />
-            <circle cx={px} cy={ly} r="8" fill="#257de0" />
+            <line x1={px} x2={px} y1={py} y2={ly + 8} stroke="#c13584" strokeDasharray="2 2" />
+            <circle cx={px} cy={ly} r="8" fill="#c13584" />
             <text x={px} y={ly + 3.5} textAnchor="middle" fontSize="10" fontWeight="700" fill="#fff">
               {n + 1}
             </text>
-            <text x={px > W - 50 ? px - 11 : px + 11} y={ly + 3.5} textAnchor={px > W - 50 ? "end" : "start"} fontSize="10" fontWeight="700" fill="#257de0">
+            <text x={px > W - 50 ? px - 11 : px + 11} y={ly + 3.5} textAnchor={px > W - 50 ? "end" : "start"} fontSize="10" fontWeight="700" fill="#c13584">
               +{e.gain}
             </text>
           </g>

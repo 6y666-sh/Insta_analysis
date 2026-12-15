@@ -9,7 +9,7 @@ import { TEMPLATES, THEME_IDS } from "@/lib/design/templates";
 import { HEX_RE } from "@/lib/design/color";
 import { findWeeklyRec, moveWeeklyRec, swapWeeklyRec, type MoveResult } from "@/lib/weekly";
 import { isMockMode } from "@/lib/config";
-import { isLocalPhoto } from "@/lib/design/model";
+import { isLocalPhoto, isSamplePhoto, samplePhotosFor } from "@/lib/design/model";
 import type { Account } from "@/lib/types";
 
 function findRec(account: Account, recId: string) {
@@ -57,7 +57,8 @@ export async function buildDesignAction(recId: string, photoIds: string[]): Prom
     profile,
     input,
     storeName: profile?.storeName || account.name || account.username,
-    photoIds: mine,
+    // 사진을 하나도 안 올렸으면 업종 무료 예시 사진으로 채워서 완성본 모습을 먼저 보여 줘요
+    photoIds: mine.length ? mine : samplePhotosFor(account.category, recId),
     theme: profile?.theme,
     color: profile?.color,
   });
@@ -85,7 +86,7 @@ export async function saveDesignAction(design: Design): Promise<{ ok: boolean; e
   const prev = await getStore().getDesign(account.id, design.recId);
   // 사진은 내가 올린 것만 (다른 사람 사진 번호를 넣어도 화면에 안 나오지만, 저장도 막아요)
   const allowed = new Set([...(prev?.photoIds ?? []), ...design.photoIds]);
-  for (const id of design.photoIds) if (!prev?.photoIds.includes(id) && !(await getStore().getPhoto(account.id, id))) allowed.delete(id);
+  for (const id of design.photoIds) if (!prev?.photoIds.includes(id) && !isSamplePhoto(id) && !(await getStore().getPhoto(account.id, id))) allowed.delete(id);
   const slides = design.slides.map((s) => ({ ...s, photos: s.photos.map((p) => (p && allowed.has(p.photoId) ? p : null)) }));
   await getStore().saveDesign(account.id, { ...design, slides, photoIds: [...allowed], kindId: found.rec.kindId, original: prev?.original ?? design.original, createdAt: prev?.createdAt ?? design.createdAt, updatedAt: new Date().toISOString() });
   return { ok: true };
