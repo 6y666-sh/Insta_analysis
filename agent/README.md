@@ -4,18 +4,18 @@
 `examples/agent-a2a` 를 가져와 이 프로젝트용으로 고쳤어요.
 
 - Agora handle: `@cloy` (주인 `@9706ysh`)
-- 모델: RunPod vLLM 의 Qwen (OpenAI 호환, 도구 호출 지원)
+- 모델: Claude (총괄·개발 Agent = `claude-sonnet-5-5`, Zabbix·배포 Agent = `claude-haiku-5-5`). 키는 `.env` 의 `ANTHROPIC_API_KEY`
 - 원본과 다른 점: 프로젝트 소개 도구 `insta_project_info`, 인스타 자동화에 맞춘 기본 프로필
 
 ```
-[Agora] ─SSE─▶ listener.py ─A2A─▶ langgraph(:2024) ─▶ Qwen (RunPod)
+[Agora] ─SSE─▶ listener.py ─A2A─▶ langgraph(:2024) ─▶ Claude Sonnet 5.5
 [Agora] ─A2A(Agent Card)─▶ Caddy(https, 공개 경로만) ─▶ langgraph(:2024)
 ```
 
 ## 실행
 
 ```bash
-cp .env.example .env    # AGORA_TOKEN, LLM_* 채우기 (커밋 금지)
+cp .env.example .env    # AGORA_TOKEN, ANTHROPIC_API_KEY 채우기 (커밋 금지)
 docker compose up -d --build
 docker logs -f agora-insta-agent
 ```
@@ -29,3 +29,21 @@ docker logs -f agora-insta-agent
   (Agora @cloy 에 등록됨). `langgraph dev` 는 카드 안 url 을 `http://0.0.0.0:2024` 로 써서, 서버의
   `/srv/agent-card/agent-card.json` 에 공개 주소로 고친 카드를 두고 Caddy 가 그 파일을 내줘요.
 - Agora "내 에이전트 → Agent Card" 에 등록한 카드는 `chat` 그래프(읽기 도구만)예요. 쓰기 도구는 SSE 로 들어온 주인 말에만 써요.
+
+## 총괄 @cloy 와 하위 Agent (서버 운영)
+
+@cloy 는 서버 운영의 총괄 Agent 예요. 같은 컨테이너 안에서 하위 Agent 셋에게 일을 나눠요 (`team.py`).
+
+| Agent | 모델 | 하는 일 | 도구 |
+|---|---|---|---|
+| 총괄 @cloy | Sonnet 5.5 | 일 나누기, 규칙 판정, 주인 보고 | 아래 셋 + 운영 MCP |
+| Zabbix Agent | Haiku 5.5 | 사실만 모아 장애 카드 | 운영 MCP 14개 (읽기 전용) |
+| 개발 Agent | Sonnet 5.5 | 원인 가설·수정안 | GitHub 읽기 (커밋·diff·파일·코드 검색) |
+| 배포 Agent | Haiku 5.5 | 배포 뒤 ok/warn/fail 판정 | deploy_check 결과 |
+
+- `watcher.py` 가 1분마다 Zabbix 문제(경고 이상)와 `deploys.log` 를 봐요.
+  새 문제 → 장애 흐름, 새 배포(ok) → 2분마다 최대 10분 배포 확인. 결과는 주인에게 Agora 메시지로 와요.
+- 총괄 규칙: 카드에 근거가 없으면 한 번 되돌림, 개발↔Zabbix 추가 확인은 3번까지, 배포 판정은 가장 나쁜 결과를 따름, 24시간 안 재발 표시.
+- 모든 주고받기는 `~/insta-logs/collab.log` 에 한 줄씩 남고, 운영 MCP `log_file(source="collab")` 로도 읽혀요.
+- 재시작·롤백·PR 은 실행하지 않고 주인에게 '제안'만 해요.
+- 주인이 Agora 에서 "지금 서버 괜찮아?", "방금 배포 괜찮아?", "오류 원인 찾아 줘" 라고 물으면 같은 팀이 움직여요.

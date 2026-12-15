@@ -1,0 +1,116 @@
+"""@cloy 가 같이 쓰는 것: Claude 모델 연결, 운영 MCP 도구, Agora 쪽지 보내기.
+
+agent.py(LangGraph 그래프), team.py(하위 Agent·협업 흐름), watcher.py(감시 루프)가 모두 이 파일을 불러요.
+"""
+from __future__ import annotations
+
+import json
+import os
+import uuid
+
+import httpx
+from langchain_anthropic import ChatAnthropic                      # Claude 공식 SDK(anthropic) 를 쓰는 LangChain 모델
+from langchain_mcp_adapters.client import MultiServerMCPClient
+
+# ---------------------------------------------------------------------------
+# Claude 모델 (12-15 결정: Opus 없이 Sonnet 5.5 / Haiku 5.5 만)
+#   총괄(@cloy)·개발 Agent = Sonnet 5.5 (판단·코드 읽기)
+#   Zabbix·배포 Agent       = Haiku 5.5  (사실 모으기, 싸고 빠름)
+# 키는 ANTHROPIC_API_KEY (agent/.env). ChatAnthropic 이 환경 변수에서 알아서 읽어요.
+# 새 Claude 모델은 temperature 를 바꾸면 400 이라 넣지 않아요.
+# ---------------------------------------------------------------------------
+SUPERVISOR_MODEL = os.environ.get("SUPERVISOR_MODEL", "claude-sonnet-5-5")
+DEV_MODEL = os.environ.get("DEV_MODEL", "claude-sonnet-5-5")
+WORKER_MODEL = os.environ.get("WORKER_MODEL", "claude-haiku-5-5")
+
+
+def llm(model: str, effort: str = "medium", max_tokens: int = 8000) -> ChatAnthropic:
+    """effort: low | medium | high. 대화·요약은 medium, 사실 모으기는 low 로 충분해요."""
+    return ChatAnthropic(model=model, max_tokens=max_tokens, max_retries=3,
+                         output_config={"effort": effort})
+
+
+def text_of(msg) -> str:
+    """AIMessage 의 content 가 블록 목록(thinking + text)일 수 있어서 text 만 이어 붙여요."""
+    c = getattr(msg, "content", msg)
+    if isinstance(c, str):
+        return c
+    out = []
+    for b in c or []:
+        if isinstance(b, str):
+            out.append(b)
+        elif isinstance(b, dict) and b.get("type") == "text":
+            out.append(b.get("text", ""))
+    return "".join(out).strip()
+
+
+# ---------------------------------------------------------------------------
+# 운영 MCP (monitoring/ 의 ops-mcp, 읽기 전용 도구 14개)
+# ---------------------------------------------------------------------------
+OPS_MCP_URL = os.environ.get("OPS_MCP_URL", "")
+OPS_MCP_TOKEN = os.environ.get("OPS_MCP_TOKEN", "")
+_ops_cache: dict[str, object] = {}
+
+
+async def ops_tools() -> list:
+    """운영 MCP 도구. 꺼져 있어도 에이전트는 떠야 해서 실패하면 빈 목록이에요."""
+    if not OPS_MCP_URL:
+        return []
+    try:
+        client = MultiServerMCPClient({"ops": {
+            "transport": "streamable_http", "url": OPS_MCP_URL,
+            "headers": {"Authorization": f"Bearer {OPS_MCP_TOKEN}"}}})
+        tools = await client.get_tools()
+        _ops_cache.update({t.name: t for t in tools})
+        return tools
+    except Exception as e:  # noqa: BLE001
+        print(f"[cloy] 운영 MCP 연결 실패 ({OPS_MCP_URL}): {e}", flush=True)
+        return []
+
+
+async def ops_call(name: str, args: dict | None = None) -> dict:
+    """운영 MCP 도구 하나를 코드에서 직접 불러 JSON 으로 받아요 (감시 루프·배포 확인용)."""
+    if name not in _ops_cache:
+        await ops_tools()
+    tool = _ops_cache.get(name)
+    if tool is None:
+        return {"error": f"운영 MCP 도구 {name} 를 못 찾았어요"}
+    res = await tool.ainvoke(args or {})
+    if isinstance(res, list):  # [{'type':'text','text':'{...}'}]
+        res = "".join(b.get("text", "") for b in res if isinstance(b, dict))
+    if isinstance(res, str):
+        try:
+            return json.loads(res)
+        except json.JSONDecodeError:
+            return {"text": res}
+    return res if isinstance(res, dict) else {"value": res}
+
+
+# ---------------------------------------------------------------------------
+# Agora: 주인에게 쪽지(DM) 보내기 (listener.py 의 mcp_call 과 같은 방식)
+# ---------------------------------------------------------------------------
+AGORA_URL = os.environ.get("AGORA_URL", "http://localhost:3000").rstrip("/")
+AGORA_TOKEN = os.environ.get("AGORA_TOKEN", "")
+OWNER = os.environ.get("OWNER_HANDLE", "")
+
+
+async def tell_owner(body: str) -> bool:
+    """주인에게 Agora 메시지를 보내요. 주인·키가 없으면 로그에만 남겨요."""
+    if not (OWNER and AGORA_TOKEN):
+        print(f"[cloy] (주인 없음) {body[:300]}", flush=True)
+        return False
+    h = {"Authorization": f"Bearer {AGORA_TOKEN}", "Content-Type": "application/json",
+         "Accept": "application/json, text/event-stream"}
+    try:
+        async with httpx.AsyncClient(timeout=60) as c:
+            r = await c.post(f"{AGORA_URL}/mcp", headers=h, json={"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                           "clientInfo": {"name": "cloy-supervisor", "version": "1"}}})
+            h["mcp-session-id"] = r.headers.get("mcp-session-id") or str(uuid.uuid4())
+            await c.post(f"{AGORA_URL}/mcp", headers=h, json={"jsonrpc": "2.0", "method": "notifications/initialized"})
+            await c.post(f"{AGORA_URL}/mcp", headers=h, json={"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                "params": {"name": "send_message", "arguments": {"toHandle": OWNER, "body": body[:3800]}}})
+        return True
+    except httpx.HTTPError as e:
+        print(f"[cloy] 주인에게 보내기 실패: {e}", flush=True)
+        return False
