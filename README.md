@@ -103,14 +103,27 @@ npm run dev                  # http://localhost:3000
 | `META_GRAPH_VERSION` | 기본 `v26.0` |
 | `ANTHROPIC_API_KEY` | AI 제안용. 비워 두면 규칙 기반 제안을 씁니다 |
 | `ANTHROPIC_MODEL` | 기본 `claude-sonnet-5-5` (기획안의 주간 제안 모델) |
-| `CRON_SECRET` | Vercel Cron 호출 보호용 |
+| `CRON_SECRET` | 서버 크론 호출 보호용 (`openssl rand -hex 32`) |
 
-### 4. Vercel 배포와 매일 수집
+### 4. 텐센트 서버 배포와 정해진 시각 작업
 
-`vercel.json`에 크론 두 개가 들어 있습니다.
+Vercel은 쓰지 않아요. `main`에 병합하면 GitHub Actions(`.github/workflows/deploy.yml`)가 SSH로 텐센트 서버에 들어가 `docker compose up -d --build`로 다시 띄워요.
 
-- `/api/cron/collect` — 매일 03:00(KST): 계정별로 경쟁 가게 Business Discovery + 내 프로필·게시물 인사이트 저장
-- `/api/cron/weekly-report` — 매주 월요일 07:00(KST): 지난주 리포트와 AI 제안 생성 → 8시 전에 첫 화면에 표시
+- `app`: Next.js 앱. 서버 안(`127.0.0.1:3000`)에서만 열리고, 바깥 https 요청은 서버의 Caddy가 받아서 넘겨요.
+- `cron`: Vercel Cron 대신 정해진 시각에 `/api/cron/*`를 `Authorization: Bearer $CRON_SECRET`로 불러요. 일정은 `deploy/cron/crontab`(UTC).
+  - `/api/cron/collect` 매일 03:00(KST), `/api/cron/collect-hashtags` 화 04:00, `/api/cron/weekly-plans` 월 06:00, `/api/cron/weekly-report` 월 07:00, `/api/cron/monthly-report` 매월 1일 09:00
+  - 기록 보기: `docker compose logs -f cron`. 바로 한 번 돌려 보기: `docker compose exec cron /cron/call.sh /api/cron/collect`
+- 비밀 값은 서버의 `~/Insta_analysis/.env`에만 둬요 (git에 올리지 않음). 값을 바꾼 뒤엔 `docker compose up -d`로 다시 띄워요.
+
+서버 Caddy 설정 예시 (`/etc/caddy/Caddyfile`, 도메인은 실제 주소로):
+
+```
+insta.150-109-238-40.sslip.io {
+    reverse_proxy 127.0.0.1:3000
+}
+```
+
+도메인을 바꾸면 `.env`의 `APP_URL`과 Meta 앱의 리디렉션 URI(`<APP_URL>/api/auth/facebook/callback`)도 같이 바꿔야 로그인이 돼요.
 
 크론이 한 번 빠져도 첫 화면을 열 때 지난주 리포트가 없으면 그 자리에서 만듭니다.
 
@@ -218,10 +231,10 @@ npm test           # 평가 세트 포함
 
 - Meta 앱에 `instagram_content_publish` 권한 추가·심사 → 통과 후 `PUBLISH_ENABLED=true`. 그 전까지 발행은 dry run(기록만)
 - 발행할 이미지·영상은 공개 URL이어야 해요. 승인 카드의 "이미지 주소"에 넣어야 승인돼요 (카드뉴스 여러 장 발행은 아직 미지원)
-- 기록은 파일이라 **로컬·직접 띄운 서버용**이에요. Vercel에서는 파일이 사라지므로 Supabase 구현을 붙여야 해요
+- 기록은 파일이라 **로컬·직접 띄운 서버용**이에요. 텐센트 서버에서는 `./automation-data` 폴더에 남아 재배포해도 유지돼요
 - 트렌드 연결 방식(tmr), 경고가 승인을 막을지 여부는 아직 정하지 않았어요 (지금은 "경고 확인" 체크만 받음)
 
 ### 자동 예약 발행
 - 승인 카드에서 **올릴 시각**을 고르고 "예약 승인"을 누르면, 앱 서버(`npm run dev`/`npm start`)가 켜져 있는 동안 1분마다 확인해서 그 시각에 자동으로 올려요. "지금 올리기"는 바로 올려요.
 - `PUBLISH_ENABLED=true`일 때만 실제로 올라가고, 아니면 연습 발행이에요. `AUTO_PUBLISH=false`로 타이머를 끌 수 있어요.
-- Vercel(서버리스)에서는 타이머가 돌지 않고 자동화 기록 파일도 남지 않아요. 자동 발행은 PC에서 앱을 켜 두고 쓰세요.
+- 텐센트 서버의 `app` 컨테이너는 계속 떠 있어서 타이머가 돌아요.

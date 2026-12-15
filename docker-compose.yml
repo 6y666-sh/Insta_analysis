@@ -16,3 +16,19 @@ services:
     # 승인 카드·실행 기록이 재배포해도 지워지지 않게 서버 폴더에 보관
     volumes:
       - ./automation-data:/app/automation-data
+
+  # Vercel Cron 대신: 정해진 시각에 app 의 /api/cron/* 를 CRON_SECRET 헤더와 함께 불러요.
+  # 일정은 deploy/cron/crontab (UTC). 기록 보기: docker compose logs -f cron
+  cron:
+    image: alpine:3.22
+    restart: unless-stopped
+    depends_on:
+      - app
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_INTERNAL_URL: http://app:3000
+    volumes:
+      - ./deploy/cron:/cron:ro
+    entrypoint: ["/bin/sh", "/cron/entrypoint.sh"]
