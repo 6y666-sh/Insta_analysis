@@ -4,6 +4,7 @@ agent.py(LangGraph 그래프), team.py(하위 Agent·협업 흐름), watcher.py(
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import uuid
@@ -28,6 +29,25 @@ def llm(model: str, effort: str = "medium", max_tokens: int = 8000) -> ChatAnthr
     """effort: low | medium | high. 대화·요약은 medium, 사실 모으기는 low 로 충분해요."""
     return ChatAnthropic(model=model, max_tokens=max_tokens, max_retries=3,
                          output_config={"effort": effort})
+
+
+_llm_cache: dict[tuple, ChatAnthropic] = {}
+
+
+def _ready(model: str, effort: str, max_tokens: int) -> ChatAnthropic:
+    """모델을 만들고 Claude 클라이언트까지 미리 준비해요 (인증서·설정 파일 읽기가 여기서 끝나요)."""
+    m = llm(model, effort=effort, max_tokens=max_tokens)
+    _ = m._client, m._async_client  # noqa: SLF001  처음 부를 때 파일을 읽는 부분을 미리
+    return m
+
+
+async def allm(model: str, effort: str = "medium", max_tokens: int = 8000) -> ChatAnthropic:
+    """비동기 코드(langgraph dev, 감시 루프)에서 쓰는 모델.
+    langgraph dev 는 이벤트 루프 안의 파일 읽기를 BlockingError 로 막아서, 준비는 별도 스레드에서 한 번만 하고 다시 써요."""
+    key = (model, effort, max_tokens)
+    if key not in _llm_cache:
+        _llm_cache[key] = await asyncio.to_thread(_ready, model, effort, max_tokens)
+    return _llm_cache[key]
 
 
 def text_of(msg) -> str:

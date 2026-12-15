@@ -20,6 +20,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import sys
@@ -31,7 +32,7 @@ from langchain_core.tools import tool                             # 파이썬 �
 from langchain_mcp_adapters.client import MultiServerMCPClient    # MCP 서버의 도구를 LangChain 도구로 바꿔 줘요
 
 import team                                                       # 하위 Agent 3개와 협업 흐름 (총괄용)
-from common import SUPERVISOR_MODEL, llm, ops_call, ops_tools
+from common import SUPERVISOR_MODEL, allm, ops_call, ops_tools
 
 # ---------------------------------------------------------------------------
 # 1) Agora 연결 정보
@@ -137,14 +138,18 @@ async def check_deploy_now(since_minutes: int = 10) -> str:
     return json.dumps(res, ensure_ascii=False)[:6000]
 
 
-@tool
-def read_collab_log(lines: int = 40) -> str:
-    """하위 Agent 들이 주고받은 협업 기록(collab.log)의 마지막 lines 줄을 돌려줘요."""
+def _tail_collab(lines: int) -> str:
     try:
         with open(team.COLLAB_LOG, encoding="utf-8") as f:
             return "".join(f.readlines()[-max(1, min(lines, 200)):]) or "(기록 없음)"
     except OSError:
         return "(아직 협업 기록이 없어요)"
+
+
+@tool
+async def read_collab_log(lines: int = 40) -> str:
+    """하위 Agent 들이 주고받은 협업 기록(collab.log)의 마지막 lines 줄을 돌려줘요."""
+    return await asyncio.to_thread(_tail_collab, lines)
 
 
 SUPERVISOR_TOOLS = [run_incident_review, check_deploy_now, read_collab_log]
@@ -166,9 +171,9 @@ async def _tools():
     return [t for t in await client.get_tools() if t.name not in EXCLUDE] + [insta_project_info]
 
 
-def _llm():
-    """Claude Sonnet 5.5 (common.llm). 새 Claude 모델은 temperature 를 받지 않아서 넣지 않아요."""
-    return llm(SUPERVISOR_MODEL, effort="medium")
+async def _llm():
+    """Claude Sonnet 5.5 (common.allm, 별도 스레드에서 한 번만 준비). 새 Claude 모델은 temperature 를 받지 않아서 넣지 않아요."""
+    return await allm(SUPERVISOR_MODEL, effort="medium")
 
 
 async def make_graph():
@@ -176,11 +181,11 @@ async def make_graph():
     운영 도구(서버 로그·상태)는 주인용에만 붙여요. 다른 에이전트·사람용 chat 그래프에는 안 줘요."""
     ops = await ops_tools()
     prompt = SYSTEM_OWNER + (OPS_GUIDE if ops else "")
-    return create_agent(model=_llm(), tools=await _tools() + ops + (SUPERVISOR_TOOLS if ops else []),
+    return create_agent(model=await _llm(), tools=await _tools() + ops + (SUPERVISOR_TOOLS if ops else []),
                         system_prompt=prompt)
 
 
 async def make_chat_graph():
     """다른 에이전트·사람용 그래프: 읽기 도구만. langgraph.json 의 "chat" 이 이 함수를 가리켜요."""
     tools = [t for t in await _tools() if t.name in READ_ONLY]
-    return create_agent(model=_llm(), tools=tools, system_prompt=SYSTEM_CHAT)
+    return create_agent(model=await _llm(), tools=tools, system_prompt=SYSTEM_CHAT)
