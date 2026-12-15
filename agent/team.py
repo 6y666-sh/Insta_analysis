@@ -16,7 +16,9 @@ from __future__ import annotations
 import base64
 import json
 import os
+import queue
 import re
+import threading
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -25,7 +27,7 @@ import httpx
 from langchain.agents import create_agent
 from langchain_core.tools import tool
 
-from common import DEV_MODEL, SUPERVISOR_MODEL, WORKER_MODEL, llm, ops_tools, text_of
+from common import DEV_MODEL, SUPERVISOR_MODEL, WORKER_MODEL, allm, ops_tools, text_of
 
 KST = timezone(timedelta(hours=9))
 COLLAB_LOG = os.environ.get("COLLAB_LOG", "/insta-logs/collab.log")
@@ -41,15 +43,37 @@ def now() -> str:
     return datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
 
 
+_log_q: queue.Queue = queue.Queue()
+_writer: threading.Thread | None = None
+
+
+def _write_loop() -> None:
+    """협업 기록을 파일에 쓰는 전용 스레드. langgraph dev 는 이벤트 루프 안의 파일 쓰기를 막아서 여기서 써요."""
+    while True:
+        row = _log_q.get()
+        try:
+            os.makedirs(os.path.dirname(COLLAB_LOG), exist_ok=True)
+            with open(COLLAB_LOG, "a", encoding="utf-8") as f:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        except OSError as e:
+            print(f"[cloy] collab.log 쓰기 실패: {e}", flush=True)
+        finally:
+            _log_q.task_done()
+
+
 def record(flow: str, frm: str, to: str, kind: str, body, **meta) -> None:
-    row = {"t": now(), "flow": flow, "from": frm, "to": to, "kind": kind,
-           "body": body if isinstance(body, (dict, list)) else str(body)[:4000], **meta}
-    try:
-        os.makedirs(os.path.dirname(COLLAB_LOG), exist_ok=True)
-        with open(COLLAB_LOG, "a", encoding="utf-8") as f:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
-    except OSError as e:
-        print(f"[cloy] collab.log 쓰기 실패: {e}", flush=True)
+    """한 줄을 쓰기 줄에 넣기만 해요 (멈추지 않음). 순서는 넣은 순서 그대로예요."""
+    global _writer
+    if _writer is None or not _writer.is_alive():
+        _writer = threading.Thread(target=_write_loop, name="collab-log", daemon=True)
+        _writer.start()
+    _log_q.put({"t": now(), "flow": flow, "from": frm, "to": to, "kind": kind,
+                "body": body if isinstance(body, (dict, list)) else str(body)[:4000], **meta})
+
+
+def flush_log() -> None:
+    """(시험용) 쓰기 줄이 빌 때까지 기다려요."""
+    _log_q.join()
 
 
 def parse_json(text: str) -> dict:
@@ -152,7 +176,7 @@ SUPERVISOR_REPORT = """당신은 총괄 Agent @cloy 예요. 하위 Agent(Zabbix�
 
 
 async def _agent(model: str, tools: list, prompt: str, effort: str):
-    return create_agent(model=llm(model, effort=effort), tools=tools, system_prompt=prompt)
+    return create_agent(model=await allm(model, effort=effort), tools=tools, system_prompt=prompt)
 
 
 async def ask(agent, text: str) -> str:
@@ -247,7 +271,7 @@ async def incident_flow(trigger: str, notify: bool = True) -> str:
     # 3) 총괄 판정 → 주인 보고
     review = {"계기": trigger, "장애 카드": card, "개발 가설": hyp, "총괄 점검": violations or ["규칙 위반 없음"]}
     record(flow, "총괄", "총괄", "판정", review)
-    sup = llm(SUPERVISOR_MODEL, effort="medium")
+    sup = await allm(SUPERVISOR_MODEL, effort="medium")
     msg = text_of(await sup.ainvoke([("system", SUPERVISOR_REPORT),
                                      ("user", json.dumps(review, ensure_ascii=False))]))
     record(flow, "총괄", "주인", "보고", msg)
