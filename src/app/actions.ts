@@ -18,6 +18,7 @@ import { parseClosedDays, splitList, type StoreProfile, normalizeTone, styleChan
 import { analyzeToneSample } from "@/lib/profile/mimic";
 import { normalizeHex } from "@/lib/design/color";
 import type { ContentDraft } from "@/lib/monthly/types";
+import { PlanLimitError, getPlan, requireFeature, consumeContentCredit } from "@/lib/billing";
 
 export interface AddState {
   error: string | null;
@@ -81,6 +82,12 @@ export async function inspireAction(competitorId: string, mediaId: string): Prom
   const ctx = await loadInspireContext(account, competitorId, mediaId);
   if (!ctx) return { result: null, error: "게시물을 찾지 못했어요. 경쟁 가게가 삭제됐거나 90일이 지난 게시물일 수 있어요." };
   try {
+    await consumeContentCredit(account.id);
+  } catch (e) {
+    if (e instanceof PlanLimitError) return { result: null, error: e.message };
+    throw e;
+  }
+  try {
     return { result: await generateInspiration(ctx.input), error: null };
   } catch (e) {
     console.error(e);
@@ -113,6 +120,12 @@ export async function createDraftsAction(month: string, itemId?: string): Promis
   if (!account) return { drafts: null, error: "다시 로그인해 주세요." };
   if (!isValidMonth(month)) return { drafts: null, error: "리포트 달이 올바르지 않아요." };
   try {
+    await requireFeature(account.id, "monthlyReport");
+  } catch (e) {
+    if (e instanceof PlanLimitError) return { drafts: null, error: e.message };
+    throw e;
+  }
+  try {
     const drafts = await createDrafts(account, month, itemId ? [itemId] : undefined);
     revalidatePath(`/monthly/${month}`);
     return { drafts, error: null };
@@ -127,6 +140,7 @@ export async function regenerateMonthlyReportAction(form: FormData) {
   const account = await getCurrentAccount();
   const month = String(form.get("month"));
   if (!account || !isValidMonth(month)) return;
+  if (!(await getPlan(account.id)).plan.monthlyReport) return;
   await generateMonthlyReport(account, month);
   revalidatePath(`/monthly/${month}`);
 }

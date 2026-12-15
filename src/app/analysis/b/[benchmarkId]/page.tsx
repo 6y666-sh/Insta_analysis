@@ -5,6 +5,7 @@ import { loadBenchmarkDetail } from "@/lib/benchmarks/board";
 import { addDays, kstDate } from "@/lib/dates";
 import { latestFollowers } from "@/lib/analytics";
 import { MAX_COMPETITORS } from "@/lib/config";
+import { competitorLimit } from "@/lib/billing";
 import { CATEGORY_LABEL } from "@/lib/types";
 import { AccountDetailView } from "@/components/AccountDetailView";
 import { AddAccountButton } from "@/components/AddAccountButton";
@@ -50,7 +51,7 @@ export default async function BenchmarkDetailPage({ params }: { params: Promise<
           <p className="text-xs text-amber-900">
             🏆 {CATEGORY_LABEL[b.category]} 업종 잘된 가게{b.note ? ` · ${b.note}` : ""}
           </p>
-          <AddAccountButton username={b.username} added={added} full={competitors.length >= MAX_COMPETITORS} />
+          <AddAccountButton username={b.username} added={added} full={competitors.length >= Math.min(MAX_COMPETITORS, await competitorLimit(account.id))} />
         </div>
       }
     />

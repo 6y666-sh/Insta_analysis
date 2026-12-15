@@ -6,4 +6,5 @@
 0 21 * * 0   /cron/call.sh /api/cron/weekly-plans
 0 22 * * 0   /cron/call.sh /api/cron/weekly-report
 0 0 1 * *    /cron/call.sh /api/cron/monthly-report
-# 위에서부터: 매일 03:00 KST 수집 / 화 04:00 해시태그 / 월 06:00 주간 계획 / 월 07:00 주간 리포트 / 매월 1일 09:00 월간 리포트
+0 1 * * *    /cron/call.sh /api/cron/billing
+# 위에서부터: 매일 03:00 KST 수집 / 화 04:00 해시태그 / 월 06:00 주간 계획 / 월 07:00 주간 리포트 / 매월 1일 09:00 월간 리포트 / 매일 10:00 구독 자동결제

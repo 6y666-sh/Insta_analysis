@@ -7,6 +7,7 @@ import type { WeeklyPlan } from "../weekly/types";
 import type { Design } from "../design/model";
 import type { HashtagPost, HashtagSource } from "../hashtags";
 import type { FormulaSet } from "../formulas";
+import type { Payment, Subscription } from "../billing/plans";
 
 export const DEMO_ACCOUNT_ID = "demo";
 
@@ -34,6 +35,9 @@ interface MockDb {
   hashtagUsage: { igUserId: string; tag: string; at: string }[];
   formulaSets: Map<string, FormulaSet>;
   appSettings: Map<string, unknown>;
+  subscriptions: Map<string, Subscription>;
+  payments: Map<string, Payment>;
+  usage: Map<string, number>;
   weeklyPlans: Map<string, WeeklyPlan>;
   designs: Map<string, Design>;
   photos: Map<string, { accountId: string; mime: string; bytes: Uint8Array }>;
@@ -72,6 +76,9 @@ function seed(): MockDb {
     hashtagUsage: [],
     formulaSets: new Map(),
     appSettings: new Map(),
+    subscriptions: new Map(),
+    payments: new Map(),
+    usage: new Map(),
     weeklyPlans: new Map(),
     designs: new Map(),
     photos: new Map(),
@@ -403,6 +410,36 @@ export class MockStore implements Store {
   }
   async saveAppSetting(key: string, value: unknown) {
     db().appSettings.set(key, value);
+  }
+
+  async getSubscription(accountId: string) {
+    return structuredClone(db().subscriptions.get(accountId) ?? null);
+  }
+  async saveSubscription(sub: Subscription) {
+    db().subscriptions.set(sub.accountId, structuredClone(sub));
+  }
+  async listDueSubscriptions(nowIso: string) {
+    const now = new Date(nowIso).getTime();
+    return [...db().subscriptions.values()].filter((s) => (s.status === "active" || s.status === "past_due") && new Date(s.nextChargeAt).getTime() <= now).map((s) => structuredClone(s));
+  }
+  async savePayment(payment: Payment) {
+    db().payments.set(payment.orderId, structuredClone(payment));
+  }
+  async listPayments(accountId: string, limit: number) {
+    return [...db().payments.values()]
+      .filter((p) => p.accountId === accountId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, limit)
+      .map((p) => structuredClone(p));
+  }
+  async getUsage(accountId: string, month: string, kind: string) {
+    return db().usage.get(`${accountId}|${month}|${kind}`) ?? 0;
+  }
+  async addUsage(accountId: string, month: string, kind: string, by: number) {
+    const key = `${accountId}|${month}|${kind}`;
+    const next = (db().usage.get(key) ?? 0) + by;
+    db().usage.set(key, next);
+    return next;
   }
 
   async getWeeklyPlan(accountId: string, weekStart: string) {

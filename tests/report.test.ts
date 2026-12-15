@@ -5,6 +5,7 @@ import { buildSuggestionInput } from "@/lib/ai/input";
 import { ruleBasedSuggestions } from "@/lib/ai/rules";
 import { ensureLatestReport } from "@/lib/report";
 import { addCompetitor, UserFacingError } from "@/lib/collect";
+import { completeCardRegistration, customerKeyFor } from "@/lib/billing";
 
 describe("목업 모드 리포트", () => {
   it("데모 계정으로 지난 4주 리포트와 제안 3개를 만든다", async () => {
@@ -34,6 +35,9 @@ describe("목업 모드 리포트", () => {
     resetMockDb();
     const account = (await new MockStore().getAccount(DEMO_ACCOUNT_ID))!;
     const store = new MockStore();
+    // 무료 요금제는 1곳까지라 막혀요 (데모는 이미 3곳)
+    await expect(addCompetitor(account, "shop_free")).rejects.toThrow("요금제");
+    await completeCardRegistration(account, { authKey: "a", customerKey: customerKeyFor(account.id), plan: "pro" }); // 프로: 10곳
     const start = (await store.listCompetitors(account.id)).length; // 데모 3곳
     for (let i = start; i < 10; i++) await addCompetitor(account, `shop_${i}`);
     await expect(addCompetitor(account, "new_shop")).rejects.toThrow("10곳까지");

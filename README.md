@@ -104,6 +104,7 @@ npm run dev                  # http://localhost:3000
 | `ANTHROPIC_API_KEY` | AI 제안용. 비워 두면 규칙 기반 제안을 씁니다 |
 | `ANTHROPIC_MODEL` | 기본 `claude-sonnet-5-5` (기획안의 주간 제안 모델) |
 | `CRON_SECRET` | 서버 크론 호출 보호용 (`openssl rand -hex 32`) |
+| `TOSS_CLIENT_KEY`, `TOSS_SECRET_KEY` | 토스페이먼츠 API 개별 연동 키. 비우면 결제 준비 중(무료만) |
 
 ### 4. 텐센트 서버 배포와 정해진 시각 작업
 
@@ -111,7 +112,7 @@ Vercel은 쓰지 않아요. `main`에 병합하면 GitHub Actions(`.github/workf
 
 - `app`: Next.js 앱. 서버 안(`127.0.0.1:3000`)에서만 열리고, 바깥 https 요청은 서버의 Caddy가 받아서 넘겨요.
 - `cron`: Vercel Cron 대신 정해진 시각에 `/api/cron/*`를 `Authorization: Bearer $CRON_SECRET`로 불러요. 일정은 `deploy/cron/crontab`(UTC).
-  - `/api/cron/collect` 매일 03:00(KST), `/api/cron/collect-hashtags` 화 04:00, `/api/cron/weekly-plans` 월 06:00, `/api/cron/weekly-report` 월 07:00, `/api/cron/monthly-report` 매월 1일 09:00
+  - `/api/cron/collect` 매일 03:00(KST), `/api/cron/collect-hashtags` 화 04:00, `/api/cron/weekly-plans` 월 06:00, `/api/cron/weekly-report` 월 07:00, `/api/cron/monthly-report` 매월 1일 09:00, `/api/cron/billing` 매일 10:00(구독 자동결제)
   - 기록 보기: `docker compose logs -f cron`. 바로 한 번 돌려 보기: `docker compose exec cron /cron/call.sh /api/cron/collect`
 - 비밀 값은 서버의 `~/Insta_analysis/.env`에만 둬요 (git에 올리지 않음). 값을 바꾼 뒤엔 `docker compose up -d`로 다시 띄워요.
 
@@ -151,11 +152,41 @@ src/lib/
 
 ## 아직 안 한 것 (다음 단계)
 
-- 결제(토스페이먼츠 정기결제)와 무료/스타터 요금제 구분 — 사업자등록 후
+- 실결제 전환 — 사업자등록 후 (아래 "구독 결제" 참고)
 - Meta 비즈니스 인증·앱 심사 — 사업자등록 후
 - 2단계 기능: 요일·시간대 분석, 급상승 알림, 해시태그 모니터링, 팔로워 인구 통계, 댓글 모아보기
 - 한 Facebook 계정에 인스타 비즈니스 계정이 여러 개면 지금은 첫 번째만 연결합니다
 - Business Discovery의 `view_count` 필드는 거절되면 빼고 다시 요청합니다. 테스터 계정으로 실제 응답 필드를 확인해야 합니다
+
+## 구독 결제 (토스페이먼츠 자동결제)
+
+`/pricing`(설정 → 요금제). 월 구독, 가격은 부가세 포함. 숫자는 `src/lib/billing/plans.ts` 한 곳에서 바꿔요.
+
+| | 무료 | 베이직 9,900원 | 프로 19,900원 | 대행사 49,000원 |
+|---|---|---|---|---|
+| 분석할 경쟁 가게 | 1곳 | 3곳 | 10곳 | 10곳 |
+| 콘텐츠 만들기 (완성본 처음 만들기 + 비슷한 콘텐츠 만들기) | 월 3개 | 월 20개 | 월 60개 | 월 60개 |
+| 월간 리포트·다음 달 초안 | - | - | O | O |
+| 인스타 예약 게시 | - | - | O | O |
+| 관리할 가게 | 1곳 | 1곳 | 1곳 | 5곳 (준비 중, 결제 불가) |
+
+흐름 (빌링키 방식):
+
+1. 요금제 고르기 → 토스 결제창에서 카드 등록(`requestBillingAuth`) → `/api/billing/success`
+2. 서버가 `authKey`로 빌링키 발급(`POST /v1/billing/authorizations/issue`) → 암호화해 저장 → 첫 달 결제(`POST /v1/billing/{billingKey}`)
+3. 매일 10:00(KST) `/api/cron/billing`이 결제일이 된 구독을 결제. 실패하면 하루 뒤 다시, 3번 실패하면 무료로
+4. 올리기: 남은 기간 차액을 바로 결제하고 바로 적용 / 내리기: 다음 결제일부터 / 해지: 기간 끝까지 쓰고 끝
+5. `customerKey`는 계정마다 서명값으로 만들어 카드 등록 결과가 다른 계정에 붙지 않게 확인해요
+
+결제 모드:
+
+- 토스 키(`TOSS_CLIENT_KEY`·`TOSS_SECRET_KEY`)가 있으면 토스를 불러요. `test_` 키는 돈이 안 나가요
+- 키가 없고 체험 모드면 결제창 없이 흉내만 (`(체험)` 버튼)
+- 키가 없고 실제 모드면 "결제 준비 중" — 모두 무료 요금제
+
+DB: `supabase/migrations/0011_billing.sql` (`subscriptions`, `payments`, `usage_counters`, `increment_usage` 함수)
+
+실결제(라이브 키)로 바꾸려면: 사업자등록 → 통신판매업 신고 → 토스페이먼츠 가맹 신청·심사 → 자동결제(빌링) 추가 계약 → 이용약관·환불 정책(`/terms`, `/refund` 초안 다듬기)과 사업자 정보 표시 → `live_` 키로 바꾸기.
 
 ## 월간 리포트 → 게시물 자동 만들기
 
