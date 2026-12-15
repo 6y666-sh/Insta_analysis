@@ -8,6 +8,7 @@ import { TEMPLATES } from "@/lib/design/templates";
 import { appCardId, makeAppCard, scheduleView } from "@/lib/automation/app-post";
 import { automationStore } from "@/lib/automation/storage";
 import type { ApprovalCard } from "@/lib/automation/approval";
+import { getPlan } from "@/lib/billing";
 
 export const maxDuration = 60;
 
@@ -27,6 +28,7 @@ async function publishAccountId(): Promise<string | undefined> {
 export async function POST(req: Request) {
   const account = await getCurrentAccount();
   if (!account) return fail("다시 로그인해 주세요.", 401);
+  if (!(await getPlan(account.id)).plan.schedulePost) return fail("인스타 예약 게시는 프로 요금제부터 쓸 수 있어요. 설정 → 요금제에서 올릴 수 있어요.", 403);
   const form = await req.formData();
   const recId = String(form.get("recId") ?? "");
   if (form.get("confirmed") !== "on") return fail("공개 게시되고 되돌릴 수 없다는 것을 확인해 주세요.");

@@ -23,7 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main className="mx-auto max-w-md px-4 pb-28 pt-5">{children}</main>
         <footer className="mx-auto max-w-md px-4 pb-24 text-center text-[11px] text-neutral-400">
           공식 Instagram API로 공개 지표만 사용합니다 · <Link href="/privacy">개인정보처리방침</Link> ·{" "}
-          <Link href="/data-deletion">데이터 삭제</Link>
+          <Link href="/data-deletion">데이터 삭제</Link> · <Link href="/terms">이용약관</Link> · <Link href="/refund">환불 정책</Link>
         </footer>
         <BottomNav />
       </body>

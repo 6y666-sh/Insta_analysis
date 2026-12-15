@@ -1,5 +1,6 @@
 "use server";
 
+import { PlanLimitError, consumeContentCredit } from "@/lib/billing";
 import { revalidatePath } from "next/cache";
 import { getCurrentAccount } from "@/lib/session";
 import { getStore } from "@/lib/store";
@@ -45,6 +46,15 @@ export async function buildDesignAction(recId: string, photoIds: string[]): Prom
   const found = await findRec(account, recId);
   if (!found) return { design: null, error: "추천을 찾지 못했어요. 이번 주 화면에서 다시 골라 주세요." };
   const store = getStore();
+  // 처음 만드는 완성본만 이번 달 콘텐츠 수에 세요 (다시 만들기·고치기는 안 셈)
+  if (!(await store.getDesign(account.id, recId))) {
+    try {
+      await consumeContentCredit(account.id);
+    } catch (e) {
+      if (e instanceof PlanLimitError) return { design: null, error: e.message };
+      throw e;
+    }
+  }
   const profile = await store.getStoreProfile(account.id);
   const input = await store.getMonthlyInput(account.id, found.plan.weekStart.slice(0, 7));
   // 내가 올린 사진만 씁니다 (체험 모드는 휴대폰 브라우저에만 있는 사진 번호도 그대로)

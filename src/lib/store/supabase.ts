@@ -7,6 +7,7 @@ import type { WeeklyPlan } from "../weekly/types";
 import type { Design } from "../design/model";
 import type { HashtagPost, HashtagSource } from "../hashtags";
 import type { FormulaSet } from "../formulas";
+import type { Payment, Subscription } from "../billing/plans";
 import { requireEnv } from "../config";
 import { decrypt, encrypt } from "../crypto";
 
@@ -38,6 +39,22 @@ const toCompetitor = (r: Row): Competitor => ({
   statusMessage: r.status_message,
   createdAt: r.created_at,
   refreshedAt: r.refreshed_at ?? null,
+});
+
+const toSubscription = (r: Row): Subscription => ({
+  accountId: r.account_id,
+  plan: r.plan,
+  status: r.status,
+  customerKey: r.customer_key,
+  billingKey: r.billing_key_enc ? decrypt(r.billing_key_enc) : null,
+  cardLabel: r.card_label,
+  currentPeriodStart: new Date(r.current_period_start).toISOString(),
+  currentPeriodEnd: new Date(r.current_period_end).toISOString(),
+  nextChargeAt: new Date(r.next_charge_at).toISOString(),
+  cancelAtPeriodEnd: !!r.cancel_at_period_end,
+  pendingPlan: r.pending_plan ?? null,
+  failCount: r.fail_count ?? 0,
+  updatedAt: new Date(r.updated_at).toISOString(),
 });
 
 const toSnapshot = (r: Row): DailySnapshot => ({ date: r.date, followersCount: r.followers_count, mediaCount: r.media_count });
@@ -390,6 +407,75 @@ export class SupabaseStore implements Store {
   }
   async saveAppSetting(key: string, value: unknown) {
     check(await this.sb.from("app_settings").upsert({ key, value, updated_at: new Date().toISOString() }));
+  }
+
+  async getSubscription(accountId: string): Promise<Subscription | null> {
+    const r = check(await this.sb.from("subscriptions").select("*").eq("account_id", accountId).maybeSingle());
+    return r ? toSubscription(r) : null;
+  }
+  async saveSubscription(sub: Subscription) {
+    check(
+      await this.sb.from("subscriptions").upsert({
+        account_id: sub.accountId,
+        plan: sub.plan,
+        status: sub.status,
+        customer_key: sub.customerKey,
+        billing_key_enc: sub.billingKey ? encrypt(sub.billingKey) : null,
+        card_label: sub.cardLabel,
+        current_period_start: sub.currentPeriodStart,
+        current_period_end: sub.currentPeriodEnd,
+        next_charge_at: sub.nextChargeAt,
+        cancel_at_period_end: sub.cancelAtPeriodEnd,
+        pending_plan: sub.pendingPlan,
+        fail_count: sub.failCount,
+        updated_at: new Date().toISOString(),
+      }),
+    );
+  }
+  async listDueSubscriptions(nowIso: string): Promise<Subscription[]> {
+    const rows = check(await this.sb.from("subscriptions").select("*").in("status", ["active", "past_due"]).lte("next_charge_at", nowIso));
+    return (rows ?? []).map(toSubscription);
+  }
+  async savePayment(p: Payment) {
+    check(
+      await this.sb.from("payments").upsert({
+        order_id: p.orderId,
+        account_id: p.accountId,
+        plan: p.plan,
+        kind: p.kind,
+        amount: p.amount,
+        status: p.status,
+        payment_key: p.paymentKey,
+        fail_reason: p.failReason,
+        created_at: p.createdAt,
+        approved_at: p.approvedAt,
+      }),
+    );
+  }
+  async listPayments(accountId: string, limit: number): Promise<Payment[]> {
+    const rows = check(await this.sb.from("payments").select("*").eq("account_id", accountId).order("created_at", { ascending: false }).limit(limit));
+    return (rows ?? []).map(
+      (r: Row): Payment => ({
+        orderId: r.order_id,
+        accountId: r.account_id,
+        plan: r.plan,
+        kind: r.kind,
+        amount: r.amount,
+        status: r.status,
+        paymentKey: r.payment_key,
+        failReason: r.fail_reason,
+        createdAt: new Date(r.created_at).toISOString(),
+        approvedAt: r.approved_at ? new Date(r.approved_at).toISOString() : null,
+      }),
+    );
+  }
+  async getUsage(accountId: string, month: string, kind: string): Promise<number> {
+    const r = check(await this.sb.from("usage_counters").select("count").eq("account_id", accountId).eq("month", month).eq("kind", kind).maybeSingle());
+    return r ? Number(r.count) : 0;
+  }
+  async addUsage(accountId: string, month: string, kind: string, by: number): Promise<number> {
+    const data = check(await this.sb.rpc("increment_usage", { p_account: accountId, p_month: month, p_kind: kind, p_by: by }));
+    return Number(data);
   }
 
   async getWeeklyPlan(accountId: string, weekStart: string): Promise<WeeklyPlan | null> {

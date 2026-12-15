@@ -10,24 +10,36 @@ import { AddCompetitorForm } from "@/components/AddCompetitorForm";
 import { AiModelSettingsForm } from "@/components/AiModelSettingsForm";
 import { canEditAiSettings, getAiModelSettings } from "@/lib/ai/models";
 import { getAgentSettings } from "@/lib/ai/agents";
+import { contentUsage, getPlan } from "@/lib/billing";
 import { disconnectAction, removeCompetitorAction, updateCategoryAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const account = await requireAccount();
-  const [competitors, aiModels, aiAgents] = await Promise.all([getStore().listCompetitors(account.id), getAiModelSettings(), getAgentSettings()]);
+  const [competitors, aiModels, aiAgents, { plan }, usage] = await Promise.all([getStore().listCompetitors(account.id), getAiModelSettings(), getAgentSettings(), getPlan(account.id), contentUsage(account.id)]);
+  const maxCompetitors = Math.min(MAX_COMPETITORS, plan.competitors);
 
   return (
     <div className="space-y-4">
       <PageTitle title="설정" desc="분석할 계정 관리와 인스타 연결" />
+
+      <Link href="/pricing" className="block rounded-2xl border border-neutral-200 bg-white p-4 text-sm shadow-sm">
+        <div className="flex items-baseline justify-between">
+          <span className="font-semibold text-neutral-900">요금제: {plan.name} →</span>
+          <span className="text-xs text-neutral-500">
+            이번 달 콘텐츠 {usage.used}/{usage.limit}개
+          </span>
+        </div>
+        <div className="mt-0.5 text-xs text-neutral-500">요금제 바꾸기·카드·결제 기록·해지</div>
+      </Link>
 
       <Link href="/automation" className="block rounded-2xl border border-neutral-200 bg-white p-4 text-sm shadow-sm">
         <div className="font-semibold text-neutral-900">콘텐츠 자동화 →</div>
         <div className="mt-0.5 text-xs text-neutral-500">기획·승인 카드·예약 발행·멈춤 상태를 한 화면에서 봐요</div>
       </Link>
 
-      <Card title={`분석할 계정 (${competitors.length}/${MAX_COMPETITORS})`} subtitle="처음 넣을 때 최근 게시물 100개를 가져와 바로 분석하고, 매일 새벽 3시에 새 지표를 모아요. 팔로워 그래프는 넣은 날부터 쌓여요.">
+      <Card title={`분석할 계정 (${competitors.length}/${maxCompetitors})`} subtitle="처음 넣을 때 최근 게시물 100개를 가져와 바로 분석하고, 매일 새벽 3시에 새 지표를 모아요. 팔로워 그래프는 넣은 날부터 쌓여요.">
         <ul className="mb-4 divide-y divide-neutral-100">
           {competitors.map((c) => (
             <li key={c.id} className="flex items-center gap-2 py-2.5">
@@ -48,7 +60,12 @@ export default async function SettingsPage() {
             </li>
           ))}
         </ul>
-        <AddCompetitorForm disabled={competitors.length >= MAX_COMPETITORS} />
+        <AddCompetitorForm disabled={competitors.length >= maxCompetitors} />
+        {competitors.length >= maxCompetitors && maxCompetitors < MAX_COMPETITORS && (
+          <p className="mt-2 text-xs text-brand-700">
+            {plan.name} 요금제는 {plan.competitors}곳까지예요. <Link href="/pricing" className="underline">요금제 올리기 →</Link>
+          </p>
+        )}
         {isMockMode() && (
           <p className="mt-2 text-xs text-amber-700">체험 모드: 아무 아이디나 넣으면 예시 데이터가 만들어져요. personal_로 시작하는 아이디는 개인 계정으로 처리돼요.</p>
         )}

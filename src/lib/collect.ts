@@ -1,5 +1,6 @@
 import type { Account, Category, Profile, Post, MyPost } from "./types";
 import { FIRST_FETCH_POSTS, isMockMode, MAX_COMPETITORS } from "./config";
+import { competitorLimit } from "./billing";
 import { kstDate, addDays } from "./dates";
 import { getStore } from "./store";
 import { businessDiscovery, discoveryErrorMessage, fetchMyPosts, fetchMyProfile, hashtagSearch, hashtagTopMedia } from "./instagram/graph";
@@ -45,6 +46,8 @@ export async function addCompetitor(account: Account, rawUsername: string) {
   const existing = await store.listCompetitors(account.id);
   if (existing.some((c) => c.username === username)) throw new UserFacingError("이미 넣은 계정이에요.");
   if (existing.length >= MAX_COMPETITORS) throw new UserFacingError(`분석할 계정은 ${MAX_COMPETITORS}곳까지 넣을 수 있어요.`);
+  const limit = await competitorLimit(account.id);
+  if (existing.length >= limit) throw new UserFacingError(`지금 요금제는 분석할 계정을 ${limit}곳까지 넣을 수 있어요. 요금제를 올리면 더 넣을 수 있어요.`);
 
   const { profile, posts } = await discover(account, username, FIRST_FETCH_POSTS);
   const competitor = await store.addCompetitor(account.id, profile, nextColorSlot(existing.map((c) => c.colorSlot)));

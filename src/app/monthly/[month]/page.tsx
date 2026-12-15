@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { getPlan } from "@/lib/billing";
+import { UpgradeNotice } from "@/components/billing/UpgradeNotice";
 import { notFound } from "next/navigation";
 import { requireAccount } from "@/lib/guard";
 import { getStore } from "@/lib/store";
@@ -12,7 +14,7 @@ import { fillMenu, type Formula } from "@/lib/formulas";
 import { TOPICS } from "@/lib/formulas/topics";
 import type { ContentType } from "@/lib/types";
 import { regenerateMonthlyReportAction, saveMonthlyInputAction } from "@/app/actions";
-import { Card } from "@/components/ui";
+import { Card, PageTitle } from "@/components/ui";
 import { HBars } from "@/components/HBars";
 import { TypeTile } from "@/components/monthly/TypeTile";
 import { FollowerChart } from "@/components/monthly/FollowerChart";
@@ -142,6 +144,13 @@ export default async function MonthlyReportPage({ params, searchParams }: { para
   const { saved } = await searchParams;
   if (!isValidMonth(month)) notFound();
   const account = await requireAccount();
+  if (!(await getPlan(account.id)).plan.monthlyReport)
+    return (
+      <div className="space-y-4">
+        <PageTitle title="월간 리포트" desc="매달 1일 아침에 지난달 분석과 다음 달 올릴 게시물 목록이 올라와요." />
+        <UpgradeNotice title="월간 리포트는 프로 요금제부터 쓸 수 있어요" desc="지난달 분석, 경쟁 가게 비교, 다음 달 게시물 12개 제안과 초안까지 매달 자동으로 만들어 드려요." />
+      </div>
+    );
   if (month === lastCompletedMonth(new Date())) await ensureLatestMonthlyReport(account);
   const report = await getStore().getMonthlyReport(account.id, month);
   if (!report) notFound();
