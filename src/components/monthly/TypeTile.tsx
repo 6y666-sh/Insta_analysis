@@ -2,7 +2,7 @@ import type { ContentType } from "@/lib/types";
 import { CONTENT_TYPE_LABEL } from "@/lib/types";
 
 const STYLE: Record<ContentType, { bg: string; mark: string }> = {
-  reels: { bg: "bg-blue-600", mark: "▶" },
+  reels: { bg: "bg-brand-600", mark: "▶" },
   carousel: { bg: "bg-orange-500", mark: "▤" },
   photo: { bg: "bg-emerald-600", mark: "◼" },
 };

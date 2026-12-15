@@ -1,9 +1,9 @@
 /**
- * 계정별 고정 색. 내 가게는 항상 파랑(0번), 분석할 계정은 등록 때 받은 슬롯(1~10) 색을 계속 씁니다.
- * 앞의 4색은 기존과 같고, 계정이 10곳까지 늘어 7색을 더했습니다.
+ * 계정별 고정 색. 내 가게는 항상 인스타 자주색(0번), 분석할 계정은 등록 때 받은 슬롯(1~10) 색을 계속 씁니다.
+ * 1~3번은 기존과 같고, 계정이 10곳까지 늘어 7색을 더했습니다.
  */
 export const SERIES_COLORS = [
-  "#257de0",
+  "#c13584",
   "#f47230",
   "#00b894",
   "#f2a600",
@@ -26,3 +26,6 @@ export function nextColorSlot(used: number[]): number {
 export function colorFor(index: number): string {
   return SERIES_COLORS[index % SERIES_COLORS.length];
 }
+
+/** 업종 인기 가게(경쟁 비교 화면에 함께 보여 주는 계정) 색 — 내 가게·경쟁 가게 색과 겹치지 않게 */
+export const POPULAR_COLORS = ["#5b6fd6", "#2f9fd1", "#6b7a8f"];

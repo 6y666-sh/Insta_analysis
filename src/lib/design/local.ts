@@ -4,7 +4,7 @@
  * 체험 모드 저장소: 사진과 완성본을 서버 메모리 대신 휴대폰 브라우저에 둡니다.
  * (Vercel은 요청마다 다른 서버가 받을 수 있어서, 체험 모드의 서버 메모리는 금방 비어요)
  */
-import { LOCAL_PHOTO_PREFIX, isLocalPhoto, type Design } from "./model";
+import { LOCAL_PHOTO_PREFIX, isLocalPhoto, isSamplePhoto, samplePhotoUrl, type Design } from "./model";
 
 const DB = "insta-demo";
 const PHOTOS = "photos";
@@ -32,6 +32,7 @@ function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T
 
 /** 사진 주소: 브라우저에 둔 사진은 그 자리 주소, 나머지는 서버 주소 */
 export function photoSrc(id: string): string {
+  if (isSamplePhoto(id)) return samplePhotoUrl(id);
   return isLocalPhoto(id) ? (urls.get(id) ?? "") : `/api/photos/${id}`;
 }
 

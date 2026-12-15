@@ -36,7 +36,7 @@ export interface CalendarItem {
 
 const FMT: Record<ContentType, { label: string; short: string; bg: string; dot: string }> = {
   reels: { label: "릴스", short: "릴스", bg: "bg-rose-500", dot: "bg-rose-500" },
-  carousel: { label: "카드뉴스", short: "카드뉴스", bg: "bg-blue-600", dot: "bg-blue-600" },
+  carousel: { label: "카드뉴스", short: "카드뉴스", bg: "bg-brand-600", dot: "bg-brand-600" },
   photo: { label: "사진 1장", short: "사진 1장", bg: "bg-emerald-600", dot: "bg-emerald-600" },
 };
 const SLOT = { trend: "요즘 잘되는 종류", try: "새로 시도", input: "입력하신 소식" } as const;
@@ -162,7 +162,7 @@ export function CalendarView({ month, prevMonth, nextMonth, today, grid, closed,
 
       <div className="grid grid-cols-7 gap-1">
         {DOW.map((d, i) => (
-          <div key={d} className={`py-1 text-center text-[11px] ${i === 0 ? "text-red-500" : i === 6 ? "text-blue-600" : "text-neutral-500"}`}>
+          <div key={d} className={`py-1 text-center text-[11px] ${i === 0 ? "text-red-500" : i === 6 ? "text-brand-600" : "text-neutral-500"}`}>
             {d}
           </div>
         ))}
@@ -186,7 +186,7 @@ export function CalendarView({ month, prevMonth, nextMonth, today, grid, closed,
               ].join(" ")}
             >
               <span
-                className={`text-xs font-semibold ${day === today ? "rounded-full bg-neutral-900 px-1.5 text-white" : dow === 0 ? "text-red-500" : dow === 6 ? "text-blue-600" : "text-neutral-800"}`}
+                className={`text-xs font-semibold ${day === today ? "rounded-full bg-ig px-1.5 text-white" : dow === 0 ? "text-red-500" : dow === 6 ? "text-brand-600" : "text-neutral-800"}`}
               >
                 {Number(day.slice(8))}
               </span>
@@ -242,7 +242,7 @@ export function CalendarView({ month, prevMonth, nextMonth, today, grid, closed,
 }
 
 function Detail({ item: it, today, onMove, copy }: { item: CalendarItem; today: string; onMove: () => void; copy: (t: string, m: string) => void }) {
-  const status = it.done ? ["bg-emerald-50 text-emerald-700", "완성 ✓"] : it.date === today ? ["bg-neutral-900 text-white", "오늘 올릴 차례"] : it.date < today ? ["bg-neutral-100 text-neutral-500", "지난 날짜"] : ["bg-neutral-100 text-neutral-700", it.photosNeeded ? "사진 올리면 완성" : "바로 만들 수 있어요"];
+  const status = it.done ? ["bg-emerald-50 text-emerald-700", "완성 ✓"] : it.date === today ? ["bg-ig text-white", "오늘 올릴 차례"] : it.date < today ? ["bg-neutral-100 text-neutral-500", "지난 날짜"] : ["bg-neutral-100 text-neutral-700", it.photosNeeded ? "사진 올리면 완성" : "바로 만들 수 있어요"];
   const many = it.slides.length > 1;
   return (
     <section className="mt-4 rounded-2xl bg-white p-4 shadow-sm">
@@ -278,7 +278,7 @@ function Detail({ item: it, today, onMove, copy }: { item: CalendarItem; today: 
         <ul className="mt-1 space-y-0.5">
           {it.refs.map((ref) => (
             <li key={ref.permalink} className="truncate text-xs">
-              <a href={ref.permalink} target="_blank" rel="noreferrer" className="text-blue-700">
+              <a href={ref.permalink} target="_blank" rel="noreferrer" className="text-brand-700">
                 근거 게시물: {ref.label}
                 {ref.liftText ? ` (${ref.liftText})` : ""} ↗
               </a>
@@ -310,7 +310,7 @@ function Detail({ item: it, today, onMove, copy }: { item: CalendarItem; today: 
           </div>
           <div className="flex flex-wrap gap-1.5">
             {it.hashtags.map((t) => (
-              <span key={t} className="rounded-lg bg-blue-50 px-2 py-0.5 text-[12.5px] text-blue-700">
+              <span key={t} className="rounded-lg bg-brand-50 px-2 py-0.5 text-[12.5px] text-brand-700">
                 #{t}
               </span>
             ))}
@@ -354,7 +354,7 @@ function Detail({ item: it, today, onMove, copy }: { item: CalendarItem; today: 
             날짜 옮기기
           </button>
         )}
-        <Link href={`/create/${it.id}`} className="flex-1 rounded-xl bg-neutral-900 px-3 py-3 text-center text-sm font-bold text-white">
+        <Link href={`/create/${it.id}`} className="flex-1 rounded-xl bg-ig px-3 py-3 text-center text-sm font-bold text-white">
           {it.done ? "완성본 열어서 고치기" : it.photosNeeded ? `사진 올리고 만들기 (${it.photosNeeded}장)` : "바로 만들기"}
         </Link>
       </div>

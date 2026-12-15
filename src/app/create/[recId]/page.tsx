@@ -7,6 +7,8 @@ import { datedRecs, findWeeklyRec } from "@/lib/weekly";
 import { isMockMode } from "@/lib/config";
 import { CONTENT_TYPE_LABEL } from "@/lib/types";
 import { Editor } from "@/components/design/Editor";
+import { automationStore } from "@/lib/automation/storage";
+import { appCardId, scheduleView } from "@/lib/automation/app-post";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +22,9 @@ export default async function CreatePage({ params }: { params: Promise<{ recId: 
   const kind = KINDS[rec.kindId];
   const design = await store.getDesign(account.id, recId);
   const d = rec.draft;
-  const date = datedRecs(plan).find((r) => r.id === recId)?.date ?? plan.weekStart;
+  const dated = datedRecs(plan).find((r) => r.id === recId);
+  const date = dated?.date ?? plan.weekStart;
+  const schedule = scheduleView(await automationStore.getCard(appCardId(recId)));
 
   return (
     <div className="space-y-4">
@@ -47,6 +51,10 @@ export default async function CreatePage({ params }: { params: Promise<{ recId: 
         reelScript={d?.reelScript ?? null}
         initial={design}
         local={isMockMode()}
+        format={rec.format}
+        date={date}
+        time={dated?.time ?? "12:00"}
+        schedule={schedule}
       />
     </div>
   );

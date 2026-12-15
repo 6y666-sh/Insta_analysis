@@ -24,7 +24,7 @@ export function AddCompetitorForm({ disabled }: { disabled: boolean }) {
         <button
           type="submit"
           disabled={disabled || pending}
-          className="shrink-0 rounded-xl bg-neutral-900 px-4 py-2.5 text-sm font-semibold text-white disabled:bg-neutral-300"
+          className="shrink-0 rounded-xl bg-ig px-4 py-2.5 text-sm font-semibold text-white disabled:bg-neutral-300"
         >
           {pending ? "가져오는 중…" : "넣기"}
         </button>
