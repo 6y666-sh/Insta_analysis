@@ -5,7 +5,7 @@ import { compareModelsAction, type CompareState } from "@/app/settings/ai-action
 import { AI_FEATURES, AI_MODELS } from "@/lib/ai/modelCatalog";
 import type { CompareFeature, ReviseInput } from "@/lib/ai/compare";
 
-const FEATURES: CompareFeature[] = ["suggestions", "strategy", "inspire", "revise"];
+const FEATURES: CompareFeature[] = ["suggestions", "strategy", "inspire", "revise", "automationPlan"];
 
 export function AiCompare({ reviseSample }: { reviseSample: ReviseInput }) {
   const [state, action, pending] = useActionState<CompareState, FormData>(compareModelsAction, { result: null, error: null });
@@ -32,7 +32,7 @@ export function AiCompare({ reviseSample }: { reviseSample: ReviseInput }) {
           </div>
         )}
         <button disabled={pending} className="w-full rounded-xl bg-ig py-2.5 text-sm font-semibold text-white disabled:bg-neutral-300">
-          {pending ? "두 모델로 만드는 중… (최대 1분)" : "Haiku · Sonnet 나란히 만들기"}
+          {pending ? `두 모델로 만드는 중… (최대 ${feature === "automationPlan" ? 2 : 1}분)` : "Haiku · Sonnet 나란히 만들기"}
         </button>
         <p className="text-xs text-neutral-500">결과는 저장하지 않아요. 두 모델을 한 번씩 부르니 AI 비용이 들어요.</p>
         {state.error && <p className="text-sm text-red-600">{state.error}</p>}
@@ -52,12 +52,12 @@ export function AiCompare({ reviseSample }: { reviseSample: ReviseInput }) {
                 <header className="mb-2 flex flex-wrap items-baseline justify-between gap-1">
                   <h2 className="text-base font-bold text-neutral-900">{AI_MODELS[s.model].label}</h2>
                   <span className="text-xs text-neutral-500">
-                    {(s.ms / 1000).toFixed(1)}초 · 토큰 {s.trace.inputTokens.toLocaleString()}+{s.trace.outputTokens.toLocaleString()} · 약 ${s.usd.toFixed(4)}
+                    {(s.ms / 1000).toFixed(1)}초 · 토큰 {(s.trace.inputTokens + (s.trace.cacheReadTokens ?? 0) + (s.trace.cacheWriteTokens ?? 0)).toLocaleString()}+{s.trace.outputTokens.toLocaleString()} · 약 ${s.usd.toFixed(4)}
                   </span>
                 </header>
                 <div className={`mb-3 inline-block rounded-full px-2 py-0.5 text-[11px] ${s.usedAi ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-800"}`}>
                   {s.error ?? (s.usedAi ? "AI 결과" : r.aiOn ? "형식 검사 실패·오류로 규칙 기반 결과" : "규칙 기반 결과")}
-                  {s.trace.calls > 1 && ` · AI ${s.trace.calls}번 호출(다시 만들기 포함)`}
+                  {s.trace.calls > 1 && (r.feature === "automationPlan" ? ` · 에이전트 왕복 ${s.trace.calls}번` : ` · AI ${s.trace.calls}번 호출(다시 만들기 포함)`)}
                 </div>
                 <div className="space-y-3">
                   {s.sections.map((sec, i) => (

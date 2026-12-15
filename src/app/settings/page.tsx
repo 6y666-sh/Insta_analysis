@@ -9,13 +9,14 @@ import { Card, Dot, PageTitle } from "@/components/ui";
 import { AddCompetitorForm } from "@/components/AddCompetitorForm";
 import { AiModelSettingsForm } from "@/components/AiModelSettingsForm";
 import { canEditAiSettings, getAiModelSettings } from "@/lib/ai/models";
+import { getAgentSettings } from "@/lib/ai/agents";
 import { disconnectAction, removeCompetitorAction, updateCategoryAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const account = await requireAccount();
-  const [competitors, aiModels] = await Promise.all([getStore().listCompetitors(account.id), getAiModelSettings()]);
+  const [competitors, aiModels, aiAgents] = await Promise.all([getStore().listCompetitors(account.id), getAiModelSettings(), getAgentSettings()]);
 
   return (
     <div className="space-y-4">
@@ -81,7 +82,7 @@ export default async function SettingsPage() {
           </Link>
         }
       >
-        <AiModelSettingsForm settings={aiModels} canEdit={canEditAiSettings(account)} />
+        <AiModelSettingsForm settings={aiModels} agents={aiAgents} canEdit={canEditAiSettings(account)} />
       </Card>
 
       <Card title="인스타 연결">
