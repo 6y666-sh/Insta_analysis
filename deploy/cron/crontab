@@ -1,0 +1,9 @@
+# Vercel Cron(vercel.json)을 대신하는 서버 크론. 시간은 UTC 기준이에요 (KST = UTC+9).
+# 각 줄은 앱 컨테이너(app:3000)의 크론 주소를 CRON_SECRET 헤더와 함께 불러요.
+# 분 시 일 월 요일  명령
+0 18 * * *   /cron/call.sh /api/cron/collect
+0 19 * * 1   /cron/call.sh /api/cron/collect-hashtags
+0 21 * * 0   /cron/call.sh /api/cron/weekly-plans
+0 22 * * 0   /cron/call.sh /api/cron/weekly-report
+0 0 1 * *    /cron/call.sh /api/cron/monthly-report
+# 위에서부터: 매일 03:00 KST 수집 / 화 04:00 해시태그 / 월 06:00 주간 계획 / 월 07:00 주간 리포트 / 매월 1일 09:00 월간 리포트
