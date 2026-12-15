@@ -96,7 +96,7 @@ services:
     command: ["python", "-u", "logtail.py"]
     environment:
       LOG_DIR: /insta-logs
-      LOG_CONTAINERS: ${LOG_CONTAINERS:-app,agora-insta-agent,zabbix-server}
+      LOG_CONTAINERS: ${LOG_CONTAINERS:-app,cron,agora-insta-agent,zabbix-server}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ${INSTA_LOG_DIR:-../../insta-logs}:/insta-logs
@@ -113,7 +113,7 @@ services:
       ZABBIX_PASSWORD: ${ZBX_MCP_PASSWORD}
       LOG_DIR: /insta-logs
       HOST_LOG_DIR: /var/log/host
-      LOG_CONTAINERS: ${LOG_CONTAINERS:-app,agora-insta-agent,zabbix-server}
+      LOG_CONTAINERS: ${LOG_CONTAINERS:-app,cron,agora-insta-agent,zabbix-server}
       APP_URL: ${APP_URL:-https://150-109-238-40.sslip.io}
       MCP_TOKEN: ${OPS_MCP_TOKEN}
     ports:
