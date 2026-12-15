@@ -6,7 +6,7 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY agent.py listener.py langgraph.json start.sh ./
+COPY agent.py common.py team.py watcher.py listener.py langgraph.json start.sh ./
 # .env 는 이미지에 넣지 않아요. 키·주소는 docker run 의 -e 나 --env-file 로만 넘기세요.
 # (langgraph.json 이 .env 를 찾아서 빈 파일만 만들어 둬요)
 RUN touch .env

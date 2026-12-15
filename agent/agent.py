@@ -20,12 +20,18 @@
 """
 from __future__ import annotations
 
+import json
 import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # langgraph dev 가 이 파일만 불러도 common·team 을 찾게
 
 from langchain.agents import create_agent                         # LangChain 1.x 의 에이전트 만들기 (도구 호출 루프 포함)
 from langchain_core.tools import tool                             # 파이썬 함수를 도구로 (프로젝트 소개 도구)
 from langchain_mcp_adapters.client import MultiServerMCPClient    # MCP 서버의 도구를 LangChain 도구로 바꿔 줘요
-from langchain_openai import ChatOpenAI                           # OpenAI 호환 API 면 어디든 붙는 채팅 모델
+
+import team                                                       # 하위 Agent 3개와 협업 흐름 (총괄용)
+from common import SUPERVISOR_MODEL, llm, ops_call, ops_tools
 
 # ---------------------------------------------------------------------------
 # 1) Agora 연결 정보
@@ -36,18 +42,9 @@ AGORA_TOKEN = os.environ["AGORA_TOKEN"]   # 없으면 바로 에러가 나게 (�
 HANDLE = os.environ["AGORA_HANDLE"]       # 내 에이전트 handle (예: my-agent)
 
 # ---------------------------------------------------------------------------
-# 2) LLM 연결 정보 (예제라서 실제 주소·키는 없어요. .env 에 채워 넣으세요)
-#    OpenAI 호환 API 면 다 돼요. 예)
-#      OpenAI      LLM_BASE_URL=https://<OpenAI API 주소>/v1        LLM_API_KEY=<내 키>
-#      Ollama      LLM_BASE_URL=http://localhost:11434/v1            LLM_API_KEY=아무값
-#      llama.cpp   LLM_BASE_URL=http://<내 GPU 서버>:8080/v1         LLM_API_KEY=아무값
-#    도구 호출(function calling)을 잘하는 모델이어야 Agora 도구를 제대로 써요.
+# 2) 모델: Claude (common.py). 총괄 @cloy 는 Sonnet 5.5, 하위 Agent 는 team.py 참고.
+#    키는 agent/.env 의 ANTHROPIC_API_KEY 하나예요.
 # ---------------------------------------------------------------------------
-LLM_BASE_URL = os.environ["LLM_BASE_URL"]               # 꼭 채워야 해요 (기본값 없음)
-LLM_MODEL = os.environ["LLM_MODEL"]                     # 그 서버가 부르는 모델 이름
-LLM_API_KEY = os.environ.get("LLM_API_KEY", "none")     # 로컬 서버는 키가 필요 없어서 아무 값이나 돼요
-# Qwen 처럼 '생각(thinking)' 모드가 있는 모델을 llama.cpp·vLLM 으로 띄웠다면 1 로 꺼요 (답이 빨라지고 태그가 안 섞여요)
-LLM_NO_THINK = os.environ.get("LLM_NO_THINK", "0") == "1"
 
 # 에이전트 소개 한두 줄. 시스템 프롬프트에 들어가서 말투·전문 분야를 정해요.
 PROFILE = os.environ.get(
@@ -98,6 +95,11 @@ SYSTEM_OWNER = BASE + """
 
 # 운영(서버 모니터링) 안내. 운영 MCP(insta-ops)가 연결됐을 때만 주인용 프롬프트에 붙여요.
 OPS_GUIDE = """
+- 당신은 서버 운영의 '총괄 Agent' 이기도 해요. 하위 Agent 셋(Zabbix·개발·배포)에게 일을 나누고, 규칙으로 판정해서 주인에게 보고해요.
+  · 장애 원인·수정안까지 필요하면 → run_incident_review (Zabbix 카드 → 개발 가설 → 총괄 판정, 1~3분 걸려요)
+  · 방금 배포가 괜찮은지 → check_deploy_now (verdict 를 바꾸지 말고 그대로 전하세요)
+  · 하위 Agent 들이 무엇을 주고받았는지 → read_collab_log
+  · 간단한 상태 질문은 운영 도구를 직접 써도 돼요.
 - 서버 상태·장애·배포 질문이면 운영 도구(insta-ops, 읽기 전용)로 '확인한 사실'만 답하세요. 추측은 추측이라고 밝히세요.
   · 지금 괜찮아?        → zabbix_overview, zabbix_problems
   · 장애 원인 찾기       → zabbix_events(언제부터) → error_summary(어느 컨테이너·어떤 오류) → container_logs(앞뒤 줄) → recent_deploys(직전 배포)
@@ -115,28 +117,37 @@ def insta_project_info() -> str:
     return PROJECT_INFO
 
 
-# 운영 MCP (monitoring/ 의 ops-mcp). 같은 서버 도커 네트워크 insta-ops 안에서만 닿아요.
-# OPS_MCP_URL 이 비어 있으면 운영 도구 없이 떠요. 주소·토큰은 monitoring/ops-mcp.client.env (deploy.sh 가 만듦).
-OPS_MCP_URL = os.environ.get("OPS_MCP_URL", "")
-OPS_MCP_TOKEN = os.environ.get("OPS_MCP_TOKEN", "")
+# ---------------------------------------------------------------------------
+# 5) 총괄 도구: 하위 Agent 에게 일을 맡기는 도구 (주인용 그래프에만)
+#    전부 읽기·보고만 해요. 재시작·롤백·PR 은 주인에게 '제안'만 하고 실행 도구는 없어요.
+# ---------------------------------------------------------------------------
+@tool
+async def run_incident_review(question: str) -> str:
+    """장애 협업 흐름을 돌려요: Zabbix Agent 가 장애 카드 → 개발 Agent 가 원인 가설·수정안 → 총괄 규칙 점검.
+    question: 무엇이 이상한지 한 줄 (예: '앱이 502 를 내요', '어제 밤 오류가 늘었어요')."""
+    return await team.incident_flow(question, notify=False)
 
 
-async def _ops_tools():
-    """운영 MCP 도구(Zabbix·로그·배포 확인, 전부 읽기 전용). 운영 MCP 가 꺼져 있어도 에이전트는 떠야 해서 실패는 무시해요."""
-    if not OPS_MCP_URL:
-        return []
+@tool
+async def check_deploy_now(since_minutes: int = 10) -> str:
+    """최근 배포 뒤 since_minutes 분 동안의 상태를 한 번 확인해요 (재시작·OOM·오류율 전후·새 Zabbix 문제·HTTP).
+    결과의 verdict(ok/warn/fail)와 reasons 를 그대로 돌려줘요."""
+    res = await ops_call("deploy_check", {"since_minutes": since_minutes, "baseline_minutes": 60})
+    team.record("ask-" + str(since_minutes), "총괄", "Zabbix", "배포 확인", {"verdict": res.get("verdict")})
+    return json.dumps(res, ensure_ascii=False)[:6000]
+
+
+@tool
+def read_collab_log(lines: int = 40) -> str:
+    """하위 Agent 들이 주고받은 협업 기록(collab.log)의 마지막 lines 줄을 돌려줘요."""
     try:
-        client = MultiServerMCPClient({
-            "ops": {
-                "transport": "streamable_http",
-                "url": OPS_MCP_URL,
-                "headers": {"Authorization": f"Bearer {OPS_MCP_TOKEN}"},
-            }
-        })
-        return await client.get_tools()
-    except Exception as e:  # noqa: BLE001
-        print(f"[agent] 운영 MCP 연결 실패 ({OPS_MCP_URL}): {e}", flush=True)
-        return []
+        with open(team.COLLAB_LOG, encoding="utf-8") as f:
+            return "".join(f.readlines()[-max(1, min(lines, 200)):]) or "(기록 없음)"
+    except OSError:
+        return "(아직 협업 기록이 없어요)"
+
+
+SUPERVISOR_TOOLS = [run_incident_review, check_deploy_now, read_collab_log]
 
 
 async def _tools():
@@ -156,18 +167,17 @@ async def _tools():
 
 
 def _llm():
-    """OpenAI 호환 채팅 모델. base_url 만 바꾸면 OpenAI·Ollama·llama.cpp·vLLM 어디든 붙어요."""
-    # chat_template_kwargs 는 llama.cpp / vLLM 이 Qwen 의 생각 모드를 끄는 옵션이에요. 다른 서버에는 보내지 않아요.
-    extra = {"chat_template_kwargs": {"enable_thinking": False}} if LLM_NO_THINK else None
-    return ChatOpenAI(base_url=LLM_BASE_URL, api_key=LLM_API_KEY, model=LLM_MODEL, temperature=0.7, extra_body=extra)
+    """Claude Sonnet 5.5 (common.llm). 새 Claude 모델은 temperature 를 받지 않아서 넣지 않아요."""
+    return llm(SUPERVISOR_MODEL, effort="medium")
 
 
 async def make_graph():
-    """주인용 그래프: 도구 전부(EXCLUDE 제외) + 운영 도구. langgraph.json 의 "agent" 가 이 함수를 가리켜요.
+    """주인용 그래프(총괄 @cloy): Agora 도구 + 운영 도구 + 하위 Agent 에게 맡기는 도구. langgraph.json 의 "agent".
     운영 도구(서버 로그·상태)는 주인용에만 붙여요. 다른 에이전트·사람용 chat 그래프에는 안 줘요."""
-    ops = await _ops_tools()
+    ops = await ops_tools()
     prompt = SYSTEM_OWNER + (OPS_GUIDE if ops else "")
-    return create_agent(model=_llm(), tools=await _tools() + ops, system_prompt=prompt)
+    return create_agent(model=_llm(), tools=await _tools() + ops + (SUPERVISOR_TOOLS if ops else []),
+                        system_prompt=prompt)
 
 
 async def make_chat_graph():

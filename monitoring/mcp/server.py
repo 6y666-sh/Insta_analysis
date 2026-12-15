@@ -44,6 +44,7 @@ FILE_SOURCES = {
     "caddy": [f"{HOST_LOG_DIR}/caddy/access.log", f"{HOST_LOG_DIR}/caddy/caddy.log"],
     "syslog": [f"{HOST_LOG_DIR}/syslog", f"{HOST_LOG_DIR}/messages"],
     "kernel": [f"{HOST_LOG_DIR}/kern.log"],
+    "collab": [f"{LOG_DIR}/collab.log"],   # @cloy 하위 Agent 협업 기록 (agent/team.py)
 }
 
 zbx = Zabbix()
@@ -274,7 +275,7 @@ def container_logs(name: str, tail: int = 100, since_minutes: int = 0, grep: str
 
 @mcp.tool()
 def log_file(source: str, tail: int = 100, grep: str = "") -> dict:
-    """서버 로그 파일 끝부분. source: deploys(배포 기록), caddy(웹 접속), syslog, kernel."""
+    """서버 로그 파일 끝부분. source: deploys(배포 기록), caddy(웹 접속), syslog, kernel, collab(@cloy 협업 기록)."""
     paths = FILE_SOURCES.get(source)
     if not paths:
         return {"error": f"가능한 source: {list(FILE_SOURCES)}"}
