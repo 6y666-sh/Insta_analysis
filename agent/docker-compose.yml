@@ -9,7 +9,17 @@ services:
     ports:
       - "127.0.0.1:2024:2024"
     # Agent 키·모델 키는 서버의 ~/Insta_analysis/agent/.env 에만 (git 에 올리지 않음)
-    env_file: .env
+    env_file:
+      - .env
+      # 운영 MCP 주소·토큰 (monitoring/deploy.sh 가 만들어요). 없으면 운영 도구 없이 떠요.
+      - path: ../monitoring/ops-mcp.client.env
+        required: false
+    # 운영 MCP(ops-mcp)와 같은 네트워크. monitoring/deploy.sh 가 만들고, 없으면: docker network create insta-ops
+    networks: [default, insta-ops]
     environment:
       # Agent Card 안의 url 을 공개 https 주소로 (안 넣으면 http://0.0.0.0:2024 가 들어가요)
       LANGGRAPH_API_URL: https://agent.150-109-238-40.sslip.io
+
+networks:
+  insta-ops:
+    external: true
