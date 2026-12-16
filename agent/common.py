@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import uuid
 
 import httpx
@@ -107,18 +108,102 @@ async def ops_call(name: str, args: dict | None = None) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Agora: 주인에게 쪽지(DM) 보내기 (listener.py 의 mcp_call 과 같은 방식)
+# 주인에게 알리기: Agora 쪽지(DM) + 텔레그램(선택)
+#   Agora 에는 푸시 알림이 없어서(12-16 확인) 휴대폰으로 바로 받으려면 텔레그램 봇도 같이 써요.
+#   TELEGRAM_BOT_TOKEN·TELEGRAM_CHAT_ID 가 둘 다 있을 때만 텔레그램으로 보내요. 한쪽이 실패해도 다른 쪽은 보내요.
 # ---------------------------------------------------------------------------
 AGORA_URL = os.environ.get("AGORA_URL", "http://localhost:3000").rstrip("/")
 AGORA_TOKEN = os.environ.get("AGORA_TOKEN", "")
 OWNER = os.environ.get("OWNER_HANDLE", "")
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+TELEGRAM_API = os.environ.get("TELEGRAM_API", "https://api.telegram.org").rstrip("/")
+TELEGRAM_MAX = 4000  # 텔레그램 한 메시지 최대 4096자
+
+# 알림에 비밀 값이 섞여 나가지 않게 한 번 더 가려요 (운영 MCP 결과는 이미 가려져 있지만 혹시 몰라서).
+_SECRET_PATTERNS = [
+    (re.compile(r"sk-ant-[A-Za-z0-9_\-]{10,}"), "sk-ant-***"),
+    (re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._\-]{10,}"), r"\1***"),
+    (re.compile(r"\b\d{6,}:[A-Za-z0-9_\-]{30,}\b"), "<telegram-token>"),
+    (re.compile(r"\bagora_[A-Za-z0-9_\-]{10,}"), "agora_***"),
+    (re.compile(r"(?i)((?:password|secret|token|api_?key)[\"']?\s*[:=]\s*[\"']?)[^\s\"'&,}]+"), r"\1***"),
+]
+
+
+def mask_secrets(text: str) -> str:
+    for pat, rep in _SECRET_PATTERNS:
+        text = pat.sub(rep, text)
+    return text
+
+
+def telegram_enabled() -> bool:
+    return bool(TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID)
+
+
+def _telegram_chunks(text: str) -> list[str]:
+    """긴 보고는 4000자씩 나눠요. 가능하면 줄바꿈에서 끊어요."""
+    chunks: list[str] = []
+    while len(text) > TELEGRAM_MAX:
+        cut = text.rfind("\n", 0, TELEGRAM_MAX)
+        if cut < TELEGRAM_MAX // 2:
+            cut = TELEGRAM_MAX
+        chunks.append(text[:cut])
+        text = text[cut:].lstrip("\n")
+    if text:
+        chunks.append(text)
+    return chunks[:3]  # 폭주 방지: 한 번에 최대 3개
+
+
+async def tell_telegram(body: str) -> bool:
+    """텔레그램 봇으로 주인에게 보내요. 설정이 없으면 아무것도 안 해요."""
+    if not telegram_enabled():
+        return False
+    url = f"{TELEGRAM_API}/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+    try:
+        async with httpx.AsyncClient(timeout=20) as c:
+            for part in _telegram_chunks(f"[@cloy 서버 알림]\n{mask_secrets(body)}"):
+                # parse_mode 없이 평문으로 보내요 (로그 속 *, _ 때문에 400 이 나지 않게)
+                r = await c.post(url, json={"chat_id": TELEGRAM_CHAT_ID, "text": part,
+                                            "disable_web_page_preview": True})
+                if r.status_code != 200 or not r.json().get("ok"):
+                    # 응답에 토큰이 들어가지 않게 상태와 설명만 남겨요
+                    desc = r.json().get("description", "") if r.headers.get("content-type", "").startswith("application/json") else ""
+                    print(f"[cloy] 텔레그램 보내기 실패: {r.status_code} {desc}", flush=True)
+                    return False
+        return True
+    except (httpx.HTTPError, ValueError) as e:
+        print(f"[cloy] 텔레그램 보내기 실패: {type(e).__name__}", flush=True)
+        return False
+
+
+async def tell_agora(body: str) -> bool:
+    """주인에게 Agora 쪽지를 보내요. 주인·키가 없으면 False."""
+    if not (OWNER and AGORA_TOKEN):
+        return False
+    h = {"Authorization": f"Bearer {AGORA_TOKEN}", "Content-Type": "application/json",
+         "Accept": "application/json, text/event-stream"}
+    try:
+        async with httpx.AsyncClient(timeout=60) as c:
+            r = await c.post(f"{AGORA_URL}/mcp", headers=h, json={"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                           "clientInfo": {"name": "cloy-supervisor", "version": "1"}}})
+            h["mcp-session-id"] = r.headers.get("mcp-session-id") or str(uuid.uuid4())
+            await c.post(f"{AGORA_URL}/mcp", headers=h, json={"jsonrpc": "2.0", "method": "notifications/initialized"})
+            await c.post(f"{AGORA_URL}/mcp", headers=h, json={"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                "params": {"name": "send_message", "arguments": {"toHandle": OWNER, "body": mask_secrets(body)[:3800]}}})
+        return True
+    except httpx.HTTPError as e:
+        print(f"[cloy] Agora 로 보내기 실패: {type(e).__name__}", flush=True)
+        return False
 
 
 async def tell_owner(body: str) -> bool:
-    """주인에게 Agora 메시지를 보내요. 주인·키가 없으면 로그에만 남겨요."""
-    if not (OWNER and AGORA_TOKEN):
-        print(f"[cloy] (주인 없음) {body[:300]}", flush=True)
-        return False
+    """주인에게 알려요: Agora 쪽지 + 텔레그램(설정했을 때). 둘 중 하나라도 가면 True.
+    둘 다 설정이 없거나 실패하면 로그에만 남겨요."""
+    agora_ok, tg_ok = await asyncio.gather(tell_agora(body), tell_telegram(body))
+    if not (agora_ok or tg_ok):
+        print(f"[cloy] (주인에게 못 보냄) {mask_secrets(body)[:300]}", flush=True)
+    return agora_ok or tg_ok
     h = {"Authorization": f"Bearer {AGORA_TOKEN}", "Content-Type": "application/json",
          "Accept": "application/json, text/event-stream"}
     try:
@@ -134,3 +219,11 @@ async def tell_owner(body: str) -> bool:
     except httpx.HTTPError as e:
         print(f"[cloy] 주인에게 보내기 실패: {e}", flush=True)
         return False
+
+
+if __name__ == "__main__":
+    # 알림 시험: docker exec agora-insta-agent python common.py "시험 메시지"
+    import sys
+    msg = " ".join(sys.argv[1:]) or "✅ 텔레그램 알림 시험이에요. 이 메시지가 보이면 설정 완료!"
+    print("텔레그램 설정:", "있음" if telegram_enabled() else "없음 (TELEGRAM_BOT_TOKEN·TELEGRAM_CHAT_ID 확인)")
+    print("보냄" if asyncio.run(tell_owner(msg)) else "못 보냄 (위 로그 확인)")

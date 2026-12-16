@@ -72,7 +72,7 @@ ssh -L 8081:127.0.0.1:8081 ubuntu@<서버 IP>
 | `http_check` | 서비스 주소(APP_URL) 응답 코드·시간 |
 | `deploy_check` | 배포 전/후 비교 판정 `ok / warn / fail` + 이유 |
 
-안전장치: 쓰기 도구 없음, 경로를 인자로 받지 않음(정해 둔 목록만), 로그의 토큰·키·비밀번호는 가림(`mcp/redact.py`),
+안전장치: 쓰기 도구 없음, 경로를 인자로 받지 않음(정해 둔 목록만), 로그의 토큰·키·비밀번호는 가림(`mcp/redact.py`), 지시처럼 보이는 로그 줄도 가림(프롬프트 주입 막기, `defang`),
 한 번에 최대 300줄, Bearer 토큰 없으면 401, 포트는 서버 안(127.0.0.1)과 도커 네트워크 `insta-ops`에만.
 
 시험: `docker compose exec ops-mcp python smoke_test.py` (모든 도구를 한 번씩 불러요)
