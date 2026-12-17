@@ -8,8 +8,9 @@ import { THEME_ACCENT } from "@/lib/design/color";
 import { ColorPicker } from "./ColorPicker";
 import { SchedulePanel } from "./SchedulePanel";
 import type { AppSchedule } from "@/lib/automation/app-post";
-import { blanksOf, isSamplePhoto, switchTemplate, type Design, type PhotoPlacement, type Slide } from "@/lib/design/model";
+import { blanksOf, switchTemplate, type Design, type PhotoPlacement, type Slide } from "@/lib/design/model";
 import { buildDesignAction, reviseSlideAction, saveDesignAction } from "@/app/create/actions";
+import { isSamplePhoto } from "@/lib/samples";
 import { loadLocalDesignWithPhotos, loadLocalPhotos, photoSrc, saveLocalDesign, saveLocalPhoto } from "@/lib/design/local";
 
 export interface EditorProps {
@@ -68,6 +69,7 @@ export function Editor(props: EditorProps) {
   const [saved, setSaved] = useState<"saved" | "saving" | "idle">("idle");
   const [ask, setAsk] = useState("");
   const [copied, setCopied] = useState(false);
+  const [sampleOk, setSampleOk] = useState(false);
   const [, startTransition] = useTransition();
   const exportRefs = useRef<(HTMLDivElement | null)[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -163,6 +165,12 @@ export function Editor(props: EditorProps) {
 
   async function savePng(indexes: number[]) {
     if (!design) return;
+    // 예시 사진은 실제 우리 가게 메뉴가 아니라서, 실제 모드에서는 한 번 알려 드려요 (한 번 더 누르면 저장)
+    const usesSample = indexes.some((i) => design.slides[i]?.photos.some((p) => p && isSamplePhoto(p.photoId)));
+    if (!local && usesSample && !sampleOk) {
+      setSampleOk(true);
+      return setError("예시 사진이 들어 있어요. 실제 가게 사진이 아니니 내 사진으로 바꿔 주세요. 그래도 저장하려면 한 번 더 눌러 주세요.");
+    }
     setBusy("이미지 만드는 중…");
     try {
       const files: File[] = [];
@@ -277,6 +285,11 @@ export function Editor(props: EditorProps) {
   return (
     <div className="space-y-4">
       {fileInput}
+      {usesSample && (
+        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+          예시 사진으로 만든 완성본이에요. 아래 <b>사진</b>에서 <b>＋ 새 사진</b>을 눌러 내 사진으로 바꿔 주세요.
+        </p>
+      )}
       <div className="flex items-center justify-between text-xs text-neutral-500">
         <span>{saved === "saving" ? "저장 중…" : saved === "saved" ? "자동 저장됨 ✓" : ""}</span>
         <button
@@ -302,7 +315,6 @@ export function Editor(props: EditorProps) {
       </div>
       <p className="text-center text-xs text-neutral-500">글자를 눌러 바로 고치고, 사진은 끌어서 위치를 옮겨요.</p>
 
-      {usesSample && <p className="rounded-xl bg-brand-50 p-3 text-sm text-brand-800">지금 사진은 무료 예시 사진이에요. 아래 사진 칸에서 ＋를 눌러 우리 가게 사진으로 바꿔 주세요.</p>}
       {blanks.length > 0 && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">채울 빈칸 {blanks.length}개: {blanks.slice(0, 6).join(", ")}</p>}
 
       {/* 선택한 장 고치기 */}

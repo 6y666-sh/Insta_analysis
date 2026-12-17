@@ -13,6 +13,8 @@ import { getAgentSettings } from "@/lib/ai/agents";
 import { contentUsage, getPlan } from "@/lib/billing";
 import { disconnectAction, removeCompetitorAction, updateCategoryAction } from "../actions";
 
+import { SAMPLE_PHOTOS } from "@/lib/samples";
+
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
@@ -114,6 +116,9 @@ export default async function SettingsPage() {
           </form>
         </div>
       </Card>
+      <p className="px-1 text-[11px] leading-relaxed text-neutral-400">
+        예시 사진: Unsplash 무료 사진 ({SAMPLE_PHOTOS.map((x) => x.credit).filter((v, j, a) => a.indexOf(v) === j).join(", ")})
+      </p>
     </div>
   );
 }
