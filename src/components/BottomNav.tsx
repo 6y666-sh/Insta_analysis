@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Icon, type IconName } from "./icons";
 
-const ITEMS = [
-  { href: "/", label: "홈", icon: "🏠" },
-  { href: "/calendar", label: "게시물 만들기", icon: "✨" },
-  { href: "/analysis", label: "계정 분석", icon: "📊" },
-  { href: "/my-posts", label: "내 게시물", icon: "📷" },
-  { href: "/settings", label: "설정", icon: "⚙️" },
+const ITEMS: { href: string; label: string; icon: IconName }[] = [
+  { href: "/", label: "홈", icon: "home" },
+  { href: "/calendar", label: "게시물 만들기", icon: "spark" },
+  { href: "/analysis", label: "계정 분석", icon: "chart" },
+  { href: "/my-posts", label: "내 게시물", icon: "photo" },
+  { href: "/settings", label: "설정", icon: "gear" },
 ];
 
 export function BottomNav() {
@@ -29,11 +30,9 @@ export function BottomNav() {
             <li key={it.href}>
               <Link
                 href={it.href}
-                className={`flex flex-col items-center gap-0.5 py-2 text-[11px] ${active ? "font-semibold text-brand-700" : "text-neutral-500"}`}
+                className={`flex flex-col items-center gap-1 pb-2 pt-2.5 text-[11px] ${active ? "font-semibold text-ig-purple" : "text-neutral-400"}`}
               >
-                <span aria-hidden className="text-lg leading-none">
-                  {it.icon}
-                </span>
+                <Icon name={it.icon} className="h-6 w-6" />
                 {it.label}
               </Link>
             </li>

@@ -1,0 +1,93 @@
+/* 인스타 파일럿 시작 화면·튜토리얼 전용 모양과 움직임 (클래스 이름은 모두 pl- 로 시작) */
+
+.pl-sky {
+  background: linear-gradient(180deg, #f4eaff 0%, #fdeef6 45%, #fff8ef 100%);
+}
+
+.pl-cloud {
+  position: absolute;
+  left: -140px;
+  height: 32px;
+  border-radius: 40px;
+  background: #fff;
+  box-shadow: 0 0 0 2px #e6defc;
+  animation: pl-drift linear infinite;
+}
+.pl-cloud::before,
+.pl-cloud::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 -2px 0 0 #e6defc;
+}
+.pl-cloud::before { width: 42%; height: 140%; left: 14%; top: -62%; }
+.pl-cloud::after { width: 32%; height: 110%; right: 16%; top: -42%; }
+@keyframes pl-drift { to { transform: translateX(calc(100vw + 300px)); } }
+
+/* 그림 무대: 아래 기준선 위에 병아리를 세워요 */
+.pl-stage { position: absolute; inset: 0; }
+.pl-ground {
+  position: absolute; left: 8%; right: 8%; bottom: 6%; height: 14px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(170, 130, 230, 0.28), transparent);
+}
+.pl-on-ground { position: absolute; bottom: 7%; }
+
+/* 글은 천천히 떠올라요 */
+.pl-text { animation: pl-rise 0.9s ease-out 0.35s both; }
+.pl-enter { animation: pl-fade 0.45s ease-out both; }
+@keyframes pl-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes pl-fade { from { opacity: 0; transform: translateX(16px); } }
+
+/* 1장: 병아리가 왼쪽에서 가운데까지 천천히 걸어와요 */
+.pl-walker { left: 50%; width: 44%; max-width: 180px; aspect-ratio: 246 / 312; transform: translateX(-50%); }
+.pl-walk-sprite {
+  width: 100%; height: 100%;
+  background-repeat: no-repeat; background-size: 500% 100%;
+  animation: pl-legs 0.8s steps(5) 7 both, pl-hide 0.01s linear 5.6s both;
+}
+.pl-walk-move { animation: pl-walk 5.6s linear both; }
+.pl-dizzy-after { position: absolute; inset: 0; width: 100%; height: 100%; animation: pl-show 0.01s linear 5.6s both, pl-sway 1.6s ease-in-out 5.6s infinite alternate; transform-origin: 50% 100%; }
+@keyframes pl-legs { from { background-position-x: 0%; } to { background-position-x: 125%; } }
+@keyframes pl-walk {
+  0% { transform: translateX(-108%); }
+  100% { transform: translateX(-50%); }
+}
+@keyframes pl-show { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pl-sway { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
+
+/* 2장: 비틀거리다 털썩 쓰러져요 */
+.pl-totter { left: 50%; width: 44%; max-width: 180px; transform: translateX(-50%); animation: pl-totter 0.5s ease-in-out 0s 3 alternate, pl-hide 0.01s linear 1.7s both; transform-origin: 50% 100%; }
+.pl-fallen { left: 50%; width: 56%; max-width: 230px; transform: translateX(-50%); transform-origin: 50% 100%; animation: pl-flop 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) 1.7s both, pl-breathe 2.2s ease-in-out 2.6s infinite; }
+@keyframes pl-totter { from { transform: translateX(-50%) rotate(-7deg); } to { transform: translateX(-46%) rotate(8deg); } }
+@keyframes pl-hide { to { opacity: 0; } }
+@keyframes pl-flop { 0% { opacity: 0; transform: translateX(-50%) translateY(-30px) scale(0.85, 1.1); } 55% { opacity: 1; transform: translateX(-50%) scale(1.12, 0.85); } 100% { opacity: 1; transform: translateX(-50%); } }
+@keyframes pl-breathe { 50% { transform: translateX(-50%) scale(1.02, 0.97); } }
+
+/* 3장: 놀라서 폴짝, 오른쪽에서 비행기가 굴러 들어와요 */
+.pl-notice { left: 4%; width: 40%; max-width: 165px; animation: pl-hop 0.6s ease-out 0.3s both; }
+.pl-plane { right: 2%; width: 50%; max-width: 210px; animation: pl-roll 2.2s cubic-bezier(0.2, 0.7, 0.3, 1) 0.9s both; }
+@keyframes pl-hop { 0% { transform: translateY(0); } 40% { transform: translateY(-26px); } 70% { transform: translateY(0) scale(1.05, 0.95); } 100% { transform: none; } }
+@keyframes pl-roll { from { opacity: 0; transform: translateX(120%); } 70% { opacity: 1; transform: translateX(-4%); } to { opacity: 1; transform: none; } }
+
+/* 4장: 비행기 타고 하트를 그리며 날아올라요 */
+.pl-flyer { position: absolute; left: 50%; top: 50%; width: 92%; max-width: 380px; display: flex; align-items: center; transform: translate(-50%, -50%); animation: pl-takeoff 2.6s cubic-bezier(0.3, 0.6, 0.3, 1) both; }
+.pl-flyer .pl-trail { width: 30%; margin-right: -9%; margin-top: 14%; animation: pl-show 0.8s ease-out 1.4s both; }
+.pl-flyer .pl-fly { width: 79%; animation: pl-bob 1.1s ease-in-out 2.6s infinite alternate; }
+@keyframes pl-takeoff { from { opacity: 0; transform: translate(-120%, 10%) rotate(-10deg) scale(0.8); } 60% { opacity: 1; } to { opacity: 1; transform: translate(-50%, -50%); } }
+@keyframes pl-bob { to { transform: translateY(-8px) rotate(1.5deg); } }
+
+/* 시작 화면(정지 그림) */
+.pl-splash-in { animation: pl-fade-in 0.6s ease-out both; }
+@keyframes pl-fade-in { from { opacity: 0; } }
+
+/* 움직임 줄이기를 켠 사람에게는 마지막 모습만 보여 줘요 */
+@media (prefers-reduced-motion: reduce) {
+  .pl-sky *, .pl-sky *::before, .pl-sky *::after { animation: none !important; }
+  .pl-totter { display: none; }
+  .pl-walk-sprite { visibility: hidden; }
+  .pl-dizzy-after { visibility: visible; }
+}
+
+/* 동글동글한 제목 글씨 (src/lib/fonts.ts) */
+.pl-round { font-family: var(--font-round), "Pretendard", system-ui, sans-serif; font-weight: 400; letter-spacing: -0.01em; }
