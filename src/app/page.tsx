@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { Landing } from "@/components/Landing";
+import { WelcomeFlow } from "@/components/welcome/WelcomeFlow";
+import { LOGIN_ERRORS as ERRORS } from "@/lib/loginErrors";
 import { Card, Stat } from "@/components/ui";
 import { getCurrentAccount } from "@/lib/session";
 import { ensureLatestReport } from "@/lib/report";
@@ -12,17 +14,23 @@ import { getStore } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-const ERRORS: Record<string, string> = {
-  state: "로그인 요청이 만료됐어요. 다시 시도해 주세요.",
-  denied: "Facebook 로그인을 취소하셨어요.",
-  no_instagram: "Facebook 페이지에 연결된 인스타 비즈니스 계정을 찾지 못했어요. 인스타를 비즈니스 계정으로 바꾸고 페이지와 연결해 주세요.",
-  failed: "인스타 연결에 실패했어요. 잠시 후 다시 시도해 주세요.",
-};
-
 export default async function Home({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
   const account = await getCurrentAccount();
-  if (!account) return <Landing error={error ? (ERRORS[error] ?? ERRORS.failed) : undefined} />;
+  // 로그인 전: 첫 시작 화면 → 튜토리얼 → 플랜 → 로그인
+  if (!account) {
+    // 휴대폰: 첫 시작 화면 → 튜토리얼 → 플랜 → 로그인 / 컴퓨터: 지금 소개 화면 그대로
+    return (
+      <>
+        <div className="md:hidden">
+          <WelcomeFlow loggedIn={false} replay={false} error={error} />
+        </div>
+        <div className="hidden md:block">
+          <Landing error={error ? (ERRORS[error] ?? ERRORS.failed) : undefined} />
+        </div>
+      </>
+    );
+  }
 
   const [report, data, profile] = await Promise.all([ensureLatestReport(account), loadAccountData(account, 14), getStore().getStoreProfile(account.id)]);
   const today = kstDate(new Date());

@@ -116,6 +116,9 @@ export default async function SettingsPage() {
           </form>
         </div>
       </Card>
+      <Link href="/welcome?replay=1" className="block md:hidden rounded-2xl border border-neutral-200 bg-white p-4 text-sm font-medium text-neutral-800">
+        🐥 튜토리얼 다시 보기
+      </Link>
       <p className="px-1 text-[11px] leading-relaxed text-neutral-400">
         예시 사진: Unsplash 무료 사진 ({SAMPLE_PHOTOS.map((x) => x.credit).filter((v, j, a) => a.indexOf(v) === j).join(", ")})
       </p>

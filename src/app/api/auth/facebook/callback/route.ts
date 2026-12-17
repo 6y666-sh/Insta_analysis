@@ -3,10 +3,13 @@ import { exchangeCode, fetchFacebookUserId, findInstagramAccount } from "@/lib/i
 import { getStore } from "@/lib/store";
 import { setSession } from "@/lib/session";
 import { collectForAccount } from "@/lib/collect";
+import { safeNext } from "@/lib/safeNext";
 
 export async function GET(req: NextRequest) {
   const url = req.nextUrl;
-  const home = (error?: string) => NextResponse.redirect(new URL(error ? `/?error=${error}` : "/", req.url));
+  // 실패하면 첫 화면(휴대폰은 로그인 화면)에서 이유를 보여 주고, 성공하면 원래 가려던 화면(없으면 홈)으로 가요
+  const home = (error?: string) =>
+    NextResponse.redirect(new URL(error ? `/?error=${error}` : (safeNext(req.cookies.get("ia_after_login")?.value) ?? "/"), req.url));
   if (url.searchParams.get("error")) return home("denied");
 
   const state = url.searchParams.get("state");
@@ -32,6 +35,7 @@ export async function GET(req: NextRequest) {
     await collectForAccount(account.id).catch((e) => console.error("첫 수집 실패", e));
     const res = home();
     res.cookies.delete("ia_oauth_state");
+    res.cookies.delete("ia_after_login");
     return res;
   } catch (e) {
     console.error("Facebook 로그인 처리 실패", e);
