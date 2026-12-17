@@ -21,6 +21,16 @@ export function appUrl(): string {
   return (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
 }
 
+/**
+ * 앱 안의 경로를 브라우저로 돌려보낼 전체 주소로 바꿔요.
+ * APP_URL이 있으면 그걸 기준으로 해요. Docker·Caddy 뒤에서는 req.url이 서버 안쪽 주소(localhost:3000)라서
+ * 그대로 쓰면 로그인·결제 뒤 사용자가 localhost로 가 버려요. APP_URL이 없을 때만 요청 주소를 써요.
+ */
+export function appRedirectUrl(path: string, reqUrl: string): URL {
+  const base = process.env.APP_URL?.trim();
+  return new URL(path, base ? `${base.replace(/\/$/, "")}/` : reqUrl);
+}
+
 export function graphVersion(): string {
   return process.env.META_GRAPH_VERSION ?? "v26.0";
 }
