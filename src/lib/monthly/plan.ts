@@ -1,9 +1,10 @@
+import { modelFor, trackUsage } from "@/lib/ai/models";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { Category, ContentType } from "../types";
 import { CATEGORY_LABEL, CONTENT_TYPE_LABEL } from "../types";
-import { isMockMode } from "../config";
+import { aiEnabled } from "../config";
 import { fillMenu, type Formula } from "../formulas";
 import { TOPICS, type TopicId } from "../formulas/topics";
 import type { MonthlyInput, StoreProfile } from "../profile/types";
@@ -277,7 +278,7 @@ const SYSTEM = `당신은 동네 소상공인(카페·네일숍·뷰티숍) 사�
 /** 공식 + 가게 정보로 다음 달 계획 만들기 (키가 있으면 AI, 없거나 실패하면 규칙) */
 export async function generateContentPlan(ctx: PlanContext): Promise<{ plan: ContentPlanItem[]; source: "ai" | "rule" }> {
   const fallback = () => ({ plan: ruleContentPlan(ctx), source: "rule" as const });
-  if (isMockMode() || !process.env.ANTHROPIC_API_KEY) return fallback();
+  if (!aiEnabled()) return fallback();
   const usable = ctx.formulas.filter((f) => usableFormula(f, ctx.profile));
   if (usable.length === 0) return fallback();
   try {
@@ -304,14 +305,13 @@ export async function generateContentPlan(ctx: PlanContext): Promise<{ plan: Con
       })),
     };
     const response = await client.beta.messages.parse({
-      model: process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5-5",
+      model: await modelFor("monthlyPlan"),
       max_tokens: 16000,
       system: SYSTEM,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
       output_config: { effort: "medium", format: betaZodOutputFormat(PlanSchema) },
       messages: [{ role: "user", content: JSON.stringify(payload) }],
     });
+    trackUsage(response.usage);
     const out = response.parsed_output;
     if (response.stop_reason === "refusal" || !out) return fallback();
     const closed = ctx.input?.closedDays ?? [];

@@ -7,6 +7,7 @@ import type { WeeklyPlan } from "../weekly/types";
 import type { Design } from "../design/model";
 import type { HashtagPost, HashtagSource } from "../hashtags";
 import type { FormulaSet } from "../formulas";
+import type { Payment, Subscription } from "../billing/plans";
 
 export const DEMO_ACCOUNT_ID = "demo";
 
@@ -33,6 +34,10 @@ interface MockDb {
   hashtagPosts: Map<string, HashtagPost>;
   hashtagUsage: { igUserId: string; tag: string; at: string }[];
   formulaSets: Map<string, FormulaSet>;
+  appSettings: Map<string, unknown>;
+  subscriptions: Map<string, Subscription>;
+  payments: Map<string, Payment>;
+  usage: Map<string, number>;
   weeklyPlans: Map<string, WeeklyPlan>;
   designs: Map<string, Design>;
   photos: Map<string, { accountId: string; mime: string; bytes: Uint8Array }>;
@@ -70,6 +75,10 @@ function seed(): MockDb {
     hashtagPosts: new Map(),
     hashtagUsage: [],
     formulaSets: new Map(),
+    appSettings: new Map(),
+    subscriptions: new Map(),
+    payments: new Map(),
+    usage: new Map(),
     weeklyPlans: new Map(),
     designs: new Map(),
     photos: new Map(),
@@ -182,7 +191,8 @@ function seedBenchmarks(db: MockDb, now: Date) {
         days: 60,
         now,
         postsPerWeek: 4 + (i % 3),
-        baseFollowers: 9000 + i * 7000,
+        // 인기 가게 숨기기 필터를 체험할 수 있게 규모를 넓게 (6천 ~ 7만 명)
+        baseFollowers: [6000, 18000, 32000, 70000][i],
         mix: mixes[i],
         displayName: name,
       });
@@ -269,6 +279,8 @@ export class MockStore implements Store {
     }
   }
   async saveCompetitorData(competitorId: string, date: string, profile: Profile, posts: Post[]) {
+    const row = db().competitors.get(competitorId);
+    if (row) row.refreshedAt = new Date().toISOString();
     const snaps = db().competitorSnapshots.get(competitorId) ?? new Map();
     snaps.set(date, { date, followersCount: profile.followersCount, mediaCount: profile.mediaCount });
     db().competitorSnapshots.set(competitorId, snaps);
@@ -307,6 +319,8 @@ export class MockStore implements Store {
     }
   }
   async saveBenchmarkData(benchmarkId: string, date: string, profile: Profile, posts: Post[]) {
+    const bm = db().benchmarks.get(benchmarkId);
+    if (bm) bm.refreshedAt = new Date().toISOString();
     const snaps = db().benchmarkSnapshots.get(benchmarkId) ?? new Map();
     snaps.set(date, { date, followersCount: profile.followersCount, mediaCount: profile.mediaCount });
     db().benchmarkSnapshots.set(benchmarkId, snaps);
@@ -391,6 +405,43 @@ export class MockStore implements Store {
     db().formulaSets.set(`${set.category}|${set.weekStart}`, set);
   }
 
+  async getAppSetting(key: string) {
+    return db().appSettings.get(key) ?? null;
+  }
+  async saveAppSetting(key: string, value: unknown) {
+    db().appSettings.set(key, value);
+  }
+
+  async getSubscription(accountId: string) {
+    return structuredClone(db().subscriptions.get(accountId) ?? null);
+  }
+  async saveSubscription(sub: Subscription) {
+    db().subscriptions.set(sub.accountId, structuredClone(sub));
+  }
+  async listDueSubscriptions(nowIso: string) {
+    const now = new Date(nowIso).getTime();
+    return [...db().subscriptions.values()].filter((s) => (s.status === "active" || s.status === "past_due") && new Date(s.nextChargeAt).getTime() <= now).map((s) => structuredClone(s));
+  }
+  async savePayment(payment: Payment) {
+    db().payments.set(payment.orderId, structuredClone(payment));
+  }
+  async listPayments(accountId: string, limit: number) {
+    return [...db().payments.values()]
+      .filter((p) => p.accountId === accountId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, limit)
+      .map((p) => structuredClone(p));
+  }
+  async getUsage(accountId: string, month: string, kind: string) {
+    return db().usage.get(`${accountId}|${month}|${kind}`) ?? 0;
+  }
+  async addUsage(accountId: string, month: string, kind: string, by: number) {
+    const key = `${accountId}|${month}|${kind}`;
+    const next = (db().usage.get(key) ?? 0) + by;
+    db().usage.set(key, next);
+    return next;
+  }
+
   async getWeeklyPlan(accountId: string, weekStart: string) {
     return structuredClone(db().weeklyPlans.get(`${accountId}|${weekStart}`) ?? null);
   }
@@ -421,5 +472,11 @@ export class MockStore implements Store {
   async getPhoto(accountId: string, photoId: string) {
     const p = db().photos.get(photoId);
     return p && p.accountId === accountId ? { mime: p.mime, bytes: p.bytes } : null;
+  }
+  /** 체험 모드는 실제로 올리지 않으니(dry run) 주소 모양만 만들어요 */
+  async savePublishImage(accountId: string, bytes: Uint8Array) {
+    const id = `pub${db().seq++}${Math.random().toString(36).slice(2, 8)}`;
+    db().photos.set(id, { accountId, mime: "image/jpeg", bytes });
+    return { url: `https://example.invalid/mock-publish/${id}.jpg` };
   }
 }

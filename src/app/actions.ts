@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentAccount, clearSession } from "@/lib/session";
-import { addCompetitor, UserFacingError } from "@/lib/collect";
+import { addCompetitor, collectBenchmarks, UserFacingError } from "@/lib/collect";
 import { getStore } from "@/lib/store";
 import { isMockMode } from "@/lib/config";
 import type { BenchmarkStrategy, Category } from "@/lib/types";
@@ -18,6 +18,7 @@ import { parseClosedDays, splitList, type StoreProfile, normalizeTone, styleChan
 import { analyzeToneSample } from "@/lib/profile/mimic";
 import { normalizeHex } from "@/lib/design/color";
 import type { ContentDraft } from "@/lib/monthly/types";
+import { PlanLimitError, getPlan, requireFeature, consumeContentCredit } from "@/lib/billing";
 
 export interface AddState {
   error: string | null;
@@ -30,12 +31,23 @@ export async function addCompetitorAction(_prev: AddState, form: FormData): Prom
   try {
     const c = await addCompetitor(account, String(form.get("username") ?? ""));
     revalidatePath("/", "layout");
-    return { error: null, ok: `@${c.username}을(를) 등록했어요.` };
+    return { error: null, ok: `@${c.username}을(를) 넣었어요. 계정 분석 화면에서 바로 볼 수 있어요.` };
   } catch (e) {
     if (e instanceof UserFacingError) return { error: e.message, ok: null };
     console.error(e);
     return { error: "등록 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요.", ok: null };
   }
+}
+
+/** 업종별 잘된 가게 중 오늘 아직 안 모은 곳만 지금 모으기 (실제 모드 전용) */
+export async function collectBenchmarksNowAction(form: FormData) {
+  const account = await getCurrentAccount();
+  if (!account || isMockMode()) return;
+  const raw = String(form.get("category") ?? "");
+  const category = (["cafe", "nail", "beauty"] as const).find((c) => c === raw);
+  if (!category) return;
+  await collectBenchmarks({ category, onlyMissingToday: true });
+  revalidatePath("/analysis");
 }
 
 export async function removeCompetitorAction(form: FormData) {
@@ -70,6 +82,12 @@ export async function inspireAction(competitorId: string, mediaId: string): Prom
   const ctx = await loadInspireContext(account, competitorId, mediaId);
   if (!ctx) return { result: null, error: "게시물을 찾지 못했어요. 경쟁 가게가 삭제됐거나 90일이 지난 게시물일 수 있어요." };
   try {
+    await consumeContentCredit(account.id);
+  } catch (e) {
+    if (e instanceof PlanLimitError) return { result: null, error: e.message };
+    throw e;
+  }
+  try {
     return { result: await generateInspiration(ctx.input), error: null };
   } catch (e) {
     console.error(e);
@@ -102,6 +120,12 @@ export async function createDraftsAction(month: string, itemId?: string): Promis
   if (!account) return { drafts: null, error: "다시 로그인해 주세요." };
   if (!isValidMonth(month)) return { drafts: null, error: "리포트 달이 올바르지 않아요." };
   try {
+    await requireFeature(account.id, "monthlyReport");
+  } catch (e) {
+    if (e instanceof PlanLimitError) return { drafts: null, error: e.message };
+    throw e;
+  }
+  try {
     const drafts = await createDrafts(account, month, itemId ? [itemId] : undefined);
     revalidatePath(`/monthly/${month}`);
     return { drafts, error: null };
@@ -116,6 +140,7 @@ export async function regenerateMonthlyReportAction(form: FormData) {
   const account = await getCurrentAccount();
   const month = String(form.get("month"));
   if (!account || !isValidMonth(month)) return;
+  if (!(await getPlan(account.id)).plan.monthlyReport) return;
   await generateMonthlyReport(account, month);
   revalidatePath(`/monthly/${month}`);
 }

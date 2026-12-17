@@ -3,10 +3,13 @@
  * 실제 Meta·Supabase 키 없이도 모든 화면을 예시 데이터로 볼 수 있게 하기 위함입니다.
  */
 export function isMockMode(): boolean {
-  return process.env.MOCK_MODE !== "false";
+  return (process.env.MOCK_MODE ?? "").trim().toLowerCase() !== "false";
 }
 
-export const MAX_COMPETITORS = 3;
+/** 분석할 계정 최대 개수 (매일 1번 수집, Business Discovery 호출 수 = 계정 수) */
+export const MAX_COMPETITORS = 10;
+/** 처음 등록할 때 가져오는 최근 게시물 수 (매일 수집은 30개) */
+export const FIRST_FETCH_POSTS = 100;
 
 export function requireEnv(name: string): string {
   const value = process.env[name];
@@ -21,3 +24,14 @@ export function appUrl(): string {
 export function graphVersion(): string {
   return process.env.META_GRAPH_VERSION ?? "v26.0";
 }
+
+/**
+ * AI(Claude) 호출을 할지. 키가 있어야 하고, 목업 모드에서는 꺼져요.
+ * 단, MOCK_AI=true면 예시 데이터 그대로 AI 결과를 체험해 볼 수 있어요 (API 비용 발생).
+ */
+export function aiEnabled(): boolean {
+  if (!process.env.ANTHROPIC_API_KEY) return false;
+  return !isMockMode() || process.env.MOCK_AI === "true";
+}
+
+// AI 모델은 기능마다 달라요: src/lib/ai/models.ts (기본값 + 설정 화면에서 바꾼 값)

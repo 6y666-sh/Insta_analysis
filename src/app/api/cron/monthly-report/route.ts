@@ -3,6 +3,7 @@ import { isMockMode } from "@/lib/config";
 import { getStore } from "@/lib/store";
 import { generateMonthlyReport, lastCompletedMonth } from "@/lib/monthly";
 import { isAuthorizedCron } from "../auth";
+import { getPlan } from "@/lib/billing";
 
 export const maxDuration = 300;
 
@@ -16,6 +17,8 @@ export async function GET(req: Request) {
   for (const id of await store.listAccountIds()) {
     const account = await store.getAccount(id);
     if (!account) continue;
+    // 월간 리포트는 프로 요금제부터 (AI 비용)
+    if (!(await getPlan(account.id)).plan.monthlyReport) continue;
     try {
       await generateMonthlyReport(account, month);
       done++;

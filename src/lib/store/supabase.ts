@@ -7,6 +7,7 @@ import type { WeeklyPlan } from "../weekly/types";
 import type { Design } from "../design/model";
 import type { HashtagPost, HashtagSource } from "../hashtags";
 import type { FormulaSet } from "../formulas";
+import type { Payment, Subscription } from "../billing/plans";
 import { requireEnv } from "../config";
 import { decrypt, encrypt } from "../crypto";
 
@@ -37,6 +38,23 @@ const toCompetitor = (r: Row): Competitor => ({
   status: r.status,
   statusMessage: r.status_message,
   createdAt: r.created_at,
+  refreshedAt: r.refreshed_at ?? null,
+});
+
+const toSubscription = (r: Row): Subscription => ({
+  accountId: r.account_id,
+  plan: r.plan,
+  status: r.status,
+  customerKey: r.customer_key,
+  billingKey: r.billing_key_enc ? decrypt(r.billing_key_enc) : null,
+  cardLabel: r.card_label,
+  currentPeriodStart: new Date(r.current_period_start).toISOString(),
+  currentPeriodEnd: new Date(r.current_period_end).toISOString(),
+  nextChargeAt: new Date(r.next_charge_at).toISOString(),
+  cancelAtPeriodEnd: !!r.cancel_at_period_end,
+  pendingPlan: r.pending_plan ?? null,
+  failCount: r.fail_count ?? 0,
+  updatedAt: new Date(r.updated_at).toISOString(),
 });
 
 const toSnapshot = (r: Row): DailySnapshot => ({ date: r.date, followersCount: r.followers_count, mediaCount: r.media_count });
@@ -51,6 +69,7 @@ const toPost = (r: Row, owner: string): Post => ({
   commentsCount: r.comments_count ?? 0,
   viewCount: r.view_count,
   permalink: r.permalink,
+  imageUrl: r.image_url ?? null,
 });
 
 const postRow = (p: Post) => ({
@@ -119,6 +138,10 @@ export class SupabaseStore implements Store {
     const rows = check(await this.sb.from("content_photos").select("path").eq("account_id", accountId));
     const paths = (rows ?? []).map((r: Row) => r.path as string).filter(Boolean);
     for (let i = 0; i < paths.length; i += 100) await this.sb.storage.from(PHOTO_BUCKET).remove(paths.slice(i, i + 100));
+    // 예약 발행용 이미지 (content_photos 줄 없이 폴더에만 있음)
+    const pub = await this.sb.storage.from(PHOTO_BUCKET).list(`${accountId}/publish`, { limit: 1000 });
+    const pubPaths = (pub.data ?? []).map((f) => `${accountId}/publish/${f.name}`);
+    for (let i = 0; i < pubPaths.length; i += 100) await this.sb.storage.from(PHOTO_BUCKET).remove(pubPaths.slice(i, i + 100));
   }
   async getAccessToken(accountId: string) {
     const data = check(await this.sb.from("accounts").select("access_token_enc").eq("id", accountId).maybeSingle());
@@ -159,7 +182,7 @@ export class SupabaseStore implements Store {
 
   async saveCompetitorData(competitorId: string, date: string, profile: Profile, posts: Post[]) {
     check(
-      await this.sb.from("competitors").update({ name: profile.name, profile_picture_url: profile.profilePictureUrl }).eq("id", competitorId),
+      await this.sb.from("competitors").update({ name: profile.name, profile_picture_url: profile.profilePictureUrl, refreshed_at: new Date().toISOString() }).eq("id", competitorId),
     );
     check(
       await this.sb
@@ -167,7 +190,7 @@ export class SupabaseStore implements Store {
         .upsert({ competitor_id: competitorId, date, followers_count: profile.followersCount, media_count: profile.mediaCount }),
     );
     if (posts.length) {
-      check(await this.sb.from("competitor_posts").upsert(posts.map((p) => ({ competitor_id: competitorId, ...postRow(p) }))));
+      check(await this.sb.from("competitor_posts").upsert(posts.map((p) => ({ competitor_id: competitorId, ...postRow(p), image_url: p.imageUrl ?? null }))));
     }
   }
   async getCompetitorSnapshots(competitorId: string, sinceDay: string) {
@@ -222,15 +245,16 @@ export class SupabaseStore implements Store {
       note: r.note,
       status: r.status,
       statusMessage: r.status_message,
+      refreshedAt: r.refreshed_at ?? null,
     }));
   }
   async setBenchmarkStatus(benchmarkId: string, status: Benchmark["status"], message: string | null) {
     check(await this.sb.from("benchmarks").update({ status, status_message: message }).eq("id", benchmarkId));
   }
   async saveBenchmarkData(benchmarkId: string, date: string, profile: Profile, posts: Post[]) {
-    check(await this.sb.from("benchmarks").update({ name: profile.name }).eq("id", benchmarkId));
+    check(await this.sb.from("benchmarks").update({ name: profile.name, refreshed_at: new Date().toISOString() }).eq("id", benchmarkId));
     check(await this.sb.from("benchmark_daily").upsert({ benchmark_id: benchmarkId, date, followers_count: profile.followersCount, media_count: profile.mediaCount }));
-    if (posts.length) check(await this.sb.from("benchmark_posts").upsert(posts.map((p) => ({ benchmark_id: benchmarkId, ...postRow(p) }))));
+    if (posts.length) check(await this.sb.from("benchmark_posts").upsert(posts.map((p) => ({ benchmark_id: benchmarkId, ...postRow(p), image_url: p.imageUrl ?? null }))));
   }
   async getBenchmarkSnapshots(benchmarkId: string, sinceDay: string) {
     const data = check(await this.sb.from("benchmark_daily").select("*").eq("benchmark_id", benchmarkId).gte("date", sinceDay).order("date"));
@@ -377,6 +401,83 @@ export class SupabaseStore implements Store {
     check(await this.sb.from("content_formulas").upsert({ category: set.category, week_start: set.weekStart, generated_at: set.generatedAt, data: set }));
   }
 
+  async getAppSetting(key: string): Promise<unknown> {
+    const data = check(await this.sb.from("app_settings").select("value").eq("key", key).maybeSingle());
+    return data ? data.value : null;
+  }
+  async saveAppSetting(key: string, value: unknown) {
+    check(await this.sb.from("app_settings").upsert({ key, value, updated_at: new Date().toISOString() }));
+  }
+
+  async getSubscription(accountId: string): Promise<Subscription | null> {
+    const r = check(await this.sb.from("subscriptions").select("*").eq("account_id", accountId).maybeSingle());
+    return r ? toSubscription(r) : null;
+  }
+  async saveSubscription(sub: Subscription) {
+    check(
+      await this.sb.from("subscriptions").upsert({
+        account_id: sub.accountId,
+        plan: sub.plan,
+        status: sub.status,
+        customer_key: sub.customerKey,
+        billing_key_enc: sub.billingKey ? encrypt(sub.billingKey) : null,
+        card_label: sub.cardLabel,
+        current_period_start: sub.currentPeriodStart,
+        current_period_end: sub.currentPeriodEnd,
+        next_charge_at: sub.nextChargeAt,
+        cancel_at_period_end: sub.cancelAtPeriodEnd,
+        pending_plan: sub.pendingPlan,
+        fail_count: sub.failCount,
+        updated_at: new Date().toISOString(),
+      }),
+    );
+  }
+  async listDueSubscriptions(nowIso: string): Promise<Subscription[]> {
+    const rows = check(await this.sb.from("subscriptions").select("*").in("status", ["active", "past_due"]).lte("next_charge_at", nowIso));
+    return (rows ?? []).map(toSubscription);
+  }
+  async savePayment(p: Payment) {
+    check(
+      await this.sb.from("payments").upsert({
+        order_id: p.orderId,
+        account_id: p.accountId,
+        plan: p.plan,
+        kind: p.kind,
+        amount: p.amount,
+        status: p.status,
+        payment_key: p.paymentKey,
+        fail_reason: p.failReason,
+        created_at: p.createdAt,
+        approved_at: p.approvedAt,
+      }),
+    );
+  }
+  async listPayments(accountId: string, limit: number): Promise<Payment[]> {
+    const rows = check(await this.sb.from("payments").select("*").eq("account_id", accountId).order("created_at", { ascending: false }).limit(limit));
+    return (rows ?? []).map(
+      (r: Row): Payment => ({
+        orderId: r.order_id,
+        accountId: r.account_id,
+        plan: r.plan,
+        kind: r.kind,
+        amount: r.amount,
+        status: r.status,
+        paymentKey: r.payment_key,
+        failReason: r.fail_reason,
+        createdAt: new Date(r.created_at).toISOString(),
+        approvedAt: r.approved_at ? new Date(r.approved_at).toISOString() : null,
+      }),
+    );
+  }
+  async getUsage(accountId: string, month: string, kind: string): Promise<number> {
+    const r = check(await this.sb.from("usage_counters").select("count").eq("account_id", accountId).eq("month", month).eq("kind", kind).maybeSingle());
+    return r ? Number(r.count) : 0;
+  }
+  async addUsage(accountId: string, month: string, kind: string, by: number): Promise<number> {
+    const data = check(await this.sb.rpc("increment_usage", { p_account: accountId, p_month: month, p_kind: kind, p_by: by }));
+    return Number(data);
+  }
+
   async getWeeklyPlan(accountId: string, weekStart: string): Promise<WeeklyPlan | null> {
     const data = check(await this.sb.from("weekly_plans").select("data").eq("account_id", accountId).eq("week_start", weekStart).maybeSingle());
     return data ? (data.data as WeeklyPlan) : null;
@@ -412,6 +513,15 @@ export class SupabaseStore implements Store {
     const dl = await this.sb.storage.from(PHOTO_BUCKET).download(row.path);
     if (dl.error || !dl.data) return null;
     return { mime: row.mime as string, bytes: new Uint8Array(await dl.data.arrayBuffer()) };
+  }
+  /** 비공개 버킷에 두고, 예약 시각 뒤까지 유효한 서명 주소를 만들어요 (인스타 서버가 그 주소로 가져가요) */
+  async savePublishImage(accountId: string, bytes: Uint8Array, expiresInSec: number) {
+    const path = `${accountId}/publish/${crypto.randomUUID()}.jpg`;
+    const up = await this.sb.storage.from(PHOTO_BUCKET).upload(path, bytes, { contentType: "image/jpeg", upsert: false });
+    if (up.error) throw new Error(`발행 이미지 저장 실패: ${up.error.message}`);
+    const signed = await this.sb.storage.from(PHOTO_BUCKET).createSignedUrl(path, Math.round(expiresInSec));
+    if (signed.error || !signed.data?.signedUrl) throw new Error(`발행 이미지 주소 만들기 실패: ${signed.error?.message ?? "주소 없음"}`);
+    return { url: signed.data.signedUrl };
   }
 }
 

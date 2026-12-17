@@ -1,7 +1,8 @@
+import { modelFor, noteFallback, trackUsage } from "@/lib/ai/models";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { isMockMode } from "../config";
+import { aiEnabled } from "../config";
 import { TONES, normalizeTone, type StoreProfile } from "../profile/types";
 import { applyStyle } from "../monthly/draft";
 import { TEMPLATES, type TemplateId } from "./templates";
@@ -23,25 +24,28 @@ const SYSTEM = `당신은 동네 가게 사장님의 인스타 이미지 속 글
 export async function reviseTexts(template: TemplateId, texts: Record<string, string>, instruction: string, profile: StoreProfile | null): Promise<Record<string, string>> {
   const clean = instruction.trim().slice(0, 200);
   if (!clean) return texts;
-  if (isMockMode() || !process.env.ANTHROPIC_API_KEY) return ruleRevise(texts, clean);
+  if (!aiEnabled()) return ruleRevise(texts, clean);
   try {
     const tone = TONES[normalizeTone(profile?.tone)];
     const fields = TEMPLATES[template].fields.map((f) => ({ key: f.key, 설명: f.label, max: f.max, 지금: texts[f.key] ?? "" }));
     const response = await new Anthropic().beta.messages.parse({
-      model: process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5-5",
+      model: await modelFor("revise"),
       max_tokens: 4000,
       system: SYSTEM,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
       output_config: { effort: "low", format: betaZodOutputFormat(ReviseSchema) },
       messages: [{ role: "user", content: JSON.stringify({ 요청: clean, 말투: { 이름: tone.label, 설명: tone.guide }, 쓰면안되는말: profile?.bannedWords ?? [], 칸: fields }) }],
     });
-    if (response.stop_reason === "refusal" || !response.parsed_output) return ruleRevise(texts, clean);
+    trackUsage(response.usage);
+    if (response.stop_reason === "refusal" || !response.parsed_output) {
+      noteFallback();
+      return ruleRevise(texts, clean);
+    }
     const out = { ...texts };
     for (const f of response.parsed_output.fields) if (f.key in out) out[f.key] = applyStyle(f.value, profile);
     return out;
   } catch (e) {
     console.error("글 고치기 실패, 규칙으로 대체합니다", e);
+    noteFallback();
     return ruleRevise(texts, clean);
   }
 }

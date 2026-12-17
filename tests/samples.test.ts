@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE_PHOTOS, isSamplePhoto, pickSamplePhotos } from "@/lib/samples";
+import { SAMPLE_PHOTOS, isSamplePhoto, pickSamplePhotos, samplePhoto } from "@/lib/samples";
 import { existsSync } from "node:fs";
 
 describe("예시 사진", () => {
-  it("21장, 파일이 모두 있음", () => {
-    expect(SAMPLE_PHOTOS).toHaveLength(21);
+  it("39장(업종 기본 18장 포함), 파일이 모두 있음", () => {
+    expect(SAMPLE_PHOTOS).toHaveLength(39);
+    expect(new Set(SAMPLE_PHOTOS.map((p) => p.id)).size).toBe(39);
     for (const p of SAMPLE_PHOTOS) expect(existsSync(`public${p.file}`)).toBe(true);
   });
   it("메뉴·종류에 맞는 사진", () => {
@@ -18,9 +19,14 @@ describe("예시 사진", () => {
     const three = pickSamplePhotos("cafe", "c_newmenus", "딸기 라떼", 3);
     expect(new Set(three).size).toBe(3);
     expect(pickSamplePhotos("cafe", "c_newmenus", "딸기 라떼", 3)).toEqual(three);
-    expect(pickSamplePhotos("nail", "c_designs", undefined, 4)).toHaveLength(2);
-    expect(pickSamplePhotos("beauty", "c_reviews", undefined, 1)).toEqual([]);
+    expect(new Set(pickSamplePhotos("nail", "c_designs", undefined, 4)).size).toBe(4);
+    expect(pickSamplePhotos("nail", "c_designs", undefined, 99)).toHaveLength(8);
+    expect(pickSamplePhotos("beauty", "c_reviews", undefined, 1)[0]).toMatch(/^sample-beauty-[1-6]$/);
     expect(isSamplePhoto("sample-cake")).toBe(true);
     expect(isSamplePhoto("sample-../x")).toBe(false);
+    // 이미 저장된 업종 기본 사진 번호도 그대로 인정
+    expect(isSamplePhoto("sample-nail-3")).toBe(true);
+    expect(isSamplePhoto("sample-nail-7")).toBe(false);
+    expect(samplePhoto("sample-beauty-2")?.file).toBe("/samples/beauty-2.jpg");
   });
 });

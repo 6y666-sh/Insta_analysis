@@ -1,9 +1,10 @@
+import { modelFor, trackUsage } from "@/lib/ai/models";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { Suggestion } from "../types";
 import { CATEGORY_LABEL } from "../types";
-import { isMockMode } from "../config";
+import { aiEnabled } from "../config";
 import type { SuggestionInput } from "./input";
 import { ruleBasedSuggestions } from "./rules";
 
@@ -40,17 +41,15 @@ export interface SuggestionResult {
 
 /** Claude로 다음 주 제안 3개를 만듭니다. 키가 없거나 실패하면 규칙 기반 제안을 씁니다. */
 export async function generateSuggestions(input: SuggestionInput): Promise<SuggestionResult> {
-  if (isMockMode() || !process.env.ANTHROPIC_API_KEY) {
+  if (!aiEnabled()) {
     return { suggestions: ruleBasedSuggestions(input), source: "rule" };
   }
   try {
     const client = new Anthropic();
     const response = await client.beta.messages.parse({
-      model: process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5-5",
+      model: await modelFor("suggestions"),
       max_tokens: 16000,
       system: SYSTEM,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
       output_config: { effort: "medium", format: betaZodOutputFormat(SuggestionSchema) },
       messages: [
         {
@@ -59,6 +58,7 @@ export async function generateSuggestions(input: SuggestionInput): Promise<Sugge
         },
       ],
     });
+    trackUsage(response.usage);
     if (response.stop_reason === "refusal" || !response.parsed_output) {
       return { suggestions: ruleBasedSuggestions(input), source: "rule" };
     }

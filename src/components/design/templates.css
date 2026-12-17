@@ -37,5 +37,5 @@
 .tpl .poll .opts { display: flex; gap: 2cqw; margin-top: 2.5cqw; }
 .tpl .poll .opts > * { flex: 1; border: .4cqw solid #ddd; border-radius: 3cqw; padding: 2.5cqw 0; font-weight: 700; font-size: 4.2cqw; }
 .tpl [contenteditable="true"] { outline: none; border-radius: 1cqw; cursor: text; }
-.tpl [contenteditable="true"]:hover { box-shadow: 0 0 0 .5cqw rgba(37, 99, 235, .45); }
-.tpl [contenteditable="true"]:focus { box-shadow: 0 0 0 .6cqw rgba(37, 99, 235, .9); }
+.tpl [contenteditable="true"]:hover { box-shadow: 0 0 0 .5cqw rgba(193, 53, 132, .45); }
+.tpl [contenteditable="true"]:focus { box-shadow: 0 0 0 .6cqw rgba(193, 53, 132, .9); }

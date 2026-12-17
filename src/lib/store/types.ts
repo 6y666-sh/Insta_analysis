@@ -4,6 +4,7 @@ import type { HashtagPost, HashtagSource } from "../hashtags";
 import type { FormulaSet } from "../formulas";
 import type { WeeklyPlan } from "../weekly/types";
 import type { Design } from "../design/model";
+import type { Payment, Subscription } from "../billing/plans";
 import type { Account, Benchmark, BenchmarkStrategy, Category, Competitor, DailySnapshot, MyPost, Post, Profile, ReportSummary, WeeklyReport } from "../types";
 
 export interface LoginInput {
@@ -91,4 +92,24 @@ export interface Store {
   // 사장님이 올린 사진 (본인만 볼 수 있음)
   savePhoto(accountId: string, photo: { mime: string; bytes: Uint8Array }): Promise<{ id: string }>;
   getPhoto(accountId: string, photoId: string): Promise<{ mime: string; bytes: Uint8Array } | null>;
+
+  // 예약 발행할 완성 이미지(JPEG). 인스타 서버가 가져갈 수 있게 기한이 있는 주소를 돌려줘요
+  savePublishImage(accountId: string, bytes: Uint8Array, expiresInSec: number): Promise<{ url: string }>;
+
+  // 서비스 전체 설정 (예: 기능별 AI 모델). 값이 없으면 null
+  getAppSetting(key: string): Promise<unknown>;
+  saveAppSetting(key: string, value: unknown): Promise<void>;
+
+  // 월 구독 결제
+  getSubscription(accountId: string): Promise<Subscription | null>;
+  saveSubscription(sub: Subscription): Promise<void>;
+  /** 결제일이 된 구독 (active·past_due) */
+  listDueSubscriptions(nowIso: string): Promise<Subscription[]>;
+  /** orderId 기준으로 넣거나 고쳐요 */
+  savePayment(payment: Payment): Promise<void>;
+  /** 최근 것부터 */
+  listPayments(accountId: string, limit: number): Promise<Payment[]>;
+  getUsage(accountId: string, month: string, kind: string): Promise<number>;
+  /** 사용량을 by만큼 올리고 올린 뒤 값을 돌려줘요 */
+  addUsage(accountId: string, month: string, kind: string, by: number): Promise<number>;
 }

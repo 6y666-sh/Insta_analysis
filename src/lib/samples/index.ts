@@ -49,6 +49,25 @@ export const SAMPLE_PHOTOS: SamplePhoto[] = [
   P("table", "창가 자리", "cafe", ["자리", "공간", "인테리어", "창가", "분위기"], "Long Chung"),
   P("nailart", "네일 아트", "nail", ["네일", "디자인", "아트", "신상"], "Ari Kurniawan"),
   P("nailpink", "핑크 네일", "nail", ["네일", "핑크", "디자인", "시즌"], "Chelson Tamares"),
+  // 업종별 기본 예시 사진 (cafe-1 같은 번호로 이미 저장된 완성본도 계속 보이게 같은 이름 유지)
+  P("cafe-1", "받침 위 흰 커피잔", "cafe", ["커피", "아메리카노", "시그니처", "일상"], "tabitha turner", "https://unsplash.com/photos/white-ceramic-cup-with-saucer-on-brown-wooden-table-3n3mPoGko8g"),
+  P("cafe-2", "과일 디저트 접시", "cafe", ["과일", "디저트", "브런치", "신메뉴"], "Kittiphas T.", "https://unsplash.com/photos/a-bowl-of-fruit-on-a-plate-on-a-table-6fvXJwZX2lE"),
+  P("cafe-3", "썰어 둔 빵", "cafe", ["빵", "베이커리", "식빵", "갓 구운"], "Victoria Shes", "https://unsplash.com/photos/sliced-of-baked-bread-beside-stainless-steel-bread-knife-IUk1S6n2s0o"),
+  P("cafe-4", "테이블과 의자", "cafe", ["자리", "공간", "인테리어", "분위기"], "Chesley McCarty", "https://unsplash.com/photos/white-and-brown-dining-table-and-chairs-ZimlF1xeZ8k"),
+  P("cafe-5", "금속 잔에 담긴 커피", "cafe", ["커피", "라떼", "음료"], "Kevin Canlas", "https://unsplash.com/photos/white-and-brown-liquid-in-stainless-steel-cup-WbdkFHDFbTg"),
+  P("cafe-6", "창가 의자 줄", "cafe", ["창가", "자리", "공간", "외관", "분위기"], "Sehajpal Singh", "https://unsplash.com/photos/a-row-of-chairs-sitting-in-front-of-a-window-RM3aE8O5RFE"),
+  P("nail-1", "분홍 배경 위 손", "nail", ["네일", "핑크", "디자인", "손"], "KARTIK GADA", "https://unsplash.com/photos/persons-hand-on-pink-surface--4iMX-4MIZ8"),
+  P("nail-2", "네일 용품 통", "nail", ["재료", "준비", "과정", "젤"], "Maria Lupan", "https://unsplash.com/photos/a-group-of-plastic-containers-Rlakka_pZMU"),
+  P("nail-3", "반지 낀 손", "nail", ["네일", "손", "후기", "디자인"], "morefun_boy", "https://unsplash.com/photos/a-womans-hand-with-a-ring-on-it-xZaNfiZeDTk"),
+  P("nail-4", "작업대 위 소품", "nail", ["공간", "작업대", "준비", "샵"], "Daria Trofimova", "https://unsplash.com/photos/a-table-with-a-few-objects-on-it-LBXfkQDF0x4"),
+  P("nail-5", "하트 무늬 네일", "nail", ["네일", "하트", "핑크", "아트", "시즌"], "Ari Kurniawan", "https://unsplash.com/photos/womans-hands-with-white-and-pink-heart-designed-nails-qVZNmigGmFE"),
+  P("nail-6", "바구니를 든 손", "nail", ["손", "일상", "후기"], "allison christine", "https://unsplash.com/photos/person-holding-brown-woven-basket-RY9w18Eq-OM"),
+  P("beauty-1", "메이크업 브러시 세트", "beauty", ["메이크업", "브러시", "도구", "준비"], "Edz Norton", "https://unsplash.com/photos/black-and-brown-makeup-brush-set-PEttXYw9hi8"),
+  P("beauty-2", "보라색 화장품 병", "beauty", ["제품", "화장품", "신상", "케어"], "pmv chamara", "https://unsplash.com/photos/a-group-of-purple-bottles-sitting-on-top-of-a-table-OXYOFT9gTOE"),
+  P("beauty-3", "미용실 내부", "beauty", ["공간", "인테리어", "샵", "헤어", "분위기"], "Barney Goodman", "https://unsplash.com/photos/a-modern-hair-salon-interior-with-stylish-chairs-and-mirrors-_Fy7Kq0w6OI"),
+  P("beauty-4", "의자와 화분", "beauty", ["자리", "공간", "대기"], "Kelly Sikkema", "https://unsplash.com/photos/brown-and-black-rolling-chair-beside-green-plant-Pvse_0mSm6Y"),
+  P("beauty-5", "호박색 유리병", "beauty", ["제품", "오일", "케어", "시즌"], "Kadarius Seegars", "https://unsplash.com/photos/amber-glass-bottle-on-wooden-pedestal-Mxy5gokl8mE"),
+  P("beauty-6", "브러시와 코랄 파우더", "beauty", ["메이크업", "색조", "코랄", "신상"], "Denisa Rama", "https://unsplash.com/photos/a-makeup-brush-with-scattered-coral-powder-BuPHrr4rbR0"),
 ];
 
 const BY_ID = new Map(SAMPLE_PHOTOS.map((p) => [p.id, p]));

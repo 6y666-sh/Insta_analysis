@@ -20,7 +20,7 @@ export default async function InspirePage({ params }: { params: Promise<{ compet
   return (
     <div className="space-y-4">
       <Link href="/analysis" className="text-sm text-neutral-500">
-        ← 경쟁 비교로
+        ← 계정 분석으로
       </Link>
       <PageTitle title="비슷한 콘텐츠 만들기" desc="잘 된 이유(패턴)만 가져와서 우리 가게 게시물로 새로 만들어요. 사진과 문장은 베끼지 않아요." />
 
@@ -31,7 +31,7 @@ export default async function InspirePage({ params }: { params: Promise<{ compet
           {features.liftVsAccount && <span>이 가게 평소의 {features.liftVsAccount.toFixed(1)}배</span>}
           <span>좋아요 {num(post.likeCount)}</span>
           <span>댓글 {num(post.commentsCount)}</span>
-          <a href={post.permalink} target="_blank" rel="noreferrer" className="ml-auto text-blue-700">
+          <a href={post.permalink} target="_blank" rel="noreferrer" className="ml-auto text-brand-700">
             인스타에서 보기
           </a>
         </div>

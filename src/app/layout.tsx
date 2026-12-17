@@ -5,8 +5,8 @@ import { BottomNav } from "@/components/BottomNav";
 import { isMockMode } from "@/lib/config";
 
 export const metadata: Metadata = {
-  title: "동네 인스타 비교",
-  description: "동네 경쟁 가게 인스타그램을 매주 비교하고, 다음 주에 올릴 게시물을 AI가 제안합니다.",
+  title: "인스타파일럿 (InstaPilot)",
+  description: "인스타파일럿: 경쟁·인기 가게 인스타를 분석하고, 게시물 기획부터 예약 발행까지 자동으로 해 주는 가게 사장님용 앱.",
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#ffffff" };
@@ -23,7 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main className="mx-auto max-w-md px-4 pb-28 pt-5">{children}</main>
         <footer className="mx-auto max-w-md px-4 pb-24 text-center text-[11px] text-neutral-400">
           공식 Instagram API로 공개 지표만 사용합니다 · <Link href="/privacy">개인정보처리방침</Link> ·{" "}
-          <Link href="/data-deletion">데이터 삭제</Link>
+          <Link href="/data-deletion">데이터 삭제</Link> · <Link href="/terms">이용약관</Link> · <Link href="/refund">환불 정책</Link>
         </footer>
         <BottomNav />
       </body>

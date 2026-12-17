@@ -1,13 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { toBlob } from "html-to-image";
+import { toBlob, toCanvas } from "html-to-image";
 import { SlideView } from "./SlideView";
 import { TEMPLATES, type TemplateId } from "@/lib/design/templates";
 import { THEME_ACCENT } from "@/lib/design/color";
 import { ColorPicker } from "./ColorPicker";
+import { SchedulePanel } from "./SchedulePanel";
+import type { AppSchedule } from "@/lib/automation/app-post";
 import { blanksOf, switchTemplate, type Design, type PhotoPlacement, type Slide } from "@/lib/design/model";
-import { buildDesignAction, buildSampleDesignAction, reviseSlideAction, saveDesignAction } from "@/app/create/actions";
+import { buildDesignAction, reviseSlideAction, saveDesignAction } from "@/app/create/actions";
 import { isSamplePhoto } from "@/lib/samples";
 import { loadLocalDesignWithPhotos, loadLocalPhotos, photoSrc, saveLocalDesign, saveLocalPhoto } from "@/lib/design/local";
 
@@ -23,6 +25,11 @@ export interface EditorProps {
   initial: Design | null;
   /** 체험 모드: 사진·완성본을 휴대폰 브라우저에 저장 */
   local?: boolean;
+  /** 예약 올리기: 추천 날짜·시간(KST), 형식, 지금 걸려 있는 예약 */
+  format: "reels" | "carousel" | "photo";
+  date: string;
+  time: string;
+  schedule: AppSchedule | null;
 }
 
 /** 휴대폰 사진을 긴 쪽 1600px JPEG로 줄여서 올려요 (용량·속도) */
@@ -132,21 +139,6 @@ export function Editor(props: EditorProps) {
     }
   }
 
-  function makeWithSamples() {
-    setBusy("예시 사진으로 만드는 중…");
-    setError(null);
-    startTransition(async () => {
-      const r = await buildSampleDesignAction(props.recId);
-      setBusy(null);
-      if (r.error || !r.design) return setError(r.error ?? "만들지 못했어요.");
-      if (local) saveLocalDesign(r.design);
-      setPool((p) => [...new Set([...p, ...r.design!.photoIds])]);
-      setDesign(r.design);
-      setSel(0);
-      setSaved("saved");
-    });
-  }
-
   function make() {
     setBusy("완성본 만드는 중…");
     startTransition(async () => {
@@ -210,6 +202,22 @@ export function Editor(props: EditorProps) {
     }
   }
 
+  /** 예약 올리기용: 각 장을 실제 크기 JPEG로 (발행 API는 JPEG만 받아요) */
+  async function renderJpegs(): Promise<{ blob: Blob; template: string }[]> {
+    if (!design) return [];
+    const out: { blob: Blob; template: string }[] = [];
+    for (const [i, s] of design.slides.entries()) {
+      const node = exportRefs.current[i];
+      if (!node) continue;
+      const def = TEMPLATES[s.template];
+      const canvas = await toCanvas(node, { width: def.width, height: def.height, pixelRatio: 1, cacheBust: false, backgroundColor: "#ffffff" });
+      const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/jpeg", 0.92));
+      if (!blob) throw new Error("이미지를 만들지 못했어요. 다시 눌러 주세요.");
+      out.push({ blob, template: s.template });
+    }
+    return out;
+  }
+
   async function copyCaption() {
     const text = `${props.caption}\n\n${props.hashtags.map((t) => `#${t}`).join(" ")}`.trim();
     try {
@@ -251,14 +259,9 @@ export function Editor(props: EditorProps) {
               </div>
             </>
           )}
-          <button onClick={make} disabled={!!busy} className="mt-4 w-full rounded-xl bg-blue-600 py-3 text-base font-bold text-white disabled:opacity-60">
-            {busy ?? (pool.length || !props.photosNeeded ? "② 이 사진으로 완성본 만들기" : "사진 없이 먼저 만들어 보기")}
+          <button onClick={make} disabled={!!busy} className="mt-4 w-full rounded-xl bg-brand-600 py-3 text-base font-bold text-white disabled:opacity-60">
+            {busy ?? (pool.length || !props.photosNeeded ? "② 이 사진으로 완성본 만들기" : "예시 사진으로 먼저 만들어 보기")}
           </button>
-          {props.photosNeeded > 0 && !pool.length && (
-            <button onClick={makeWithSamples} disabled={!!busy} className="mt-2 w-full rounded-xl border border-neutral-300 py-3 text-sm font-bold text-neutral-800 disabled:opacity-60">
-              예시 사진으로 먼저 만들어 보기
-            </button>
-          )}
           {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
         </section>
       </div>
@@ -268,6 +271,7 @@ export function Editor(props: EditorProps) {
   const slide = design.slides[sel] ?? design.slides[0];
   const def = TEMPLATES[slide.template];
   const blanks = blanksOf(design);
+  const usesSample = design.slides.some((s) => s.photos.some((p) => p && isSamplePhoto(p.photoId)));
   const onPhoto = (idx: number, p: PhotoPlacement) => setSlide(sel, (s) => ({ ...s, photos: s.photos.map((x, k) => (k === idx ? p : x)) }));
   const move = (d: -1 | 1) => {
     const j = sel + d;
@@ -278,12 +282,10 @@ export function Editor(props: EditorProps) {
     setSel(j);
   };
 
-  const hasSample = design.slides.some((x) => x.photos.some((p) => p && isSamplePhoto(p.photoId)));
-
   return (
     <div className="space-y-4">
       {fileInput}
-      {hasSample && (
+      {usesSample && (
         <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
           예시 사진으로 만든 완성본이에요. 아래 <b>사진</b>에서 <b>＋ 새 사진</b>을 눌러 내 사진으로 바꿔 주세요.
         </p>
@@ -303,7 +305,7 @@ export function Editor(props: EditorProps) {
       {/* 장 목록 (옆으로 넘기기) */}
       <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2">
         {design.slides.map((s, i) => (
-          <div key={s.id} role="button" tabIndex={0} onClick={() => setSel(i)} onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && setSel(i)} className={`w-[72%] max-w-[300px] shrink-0 snap-center rounded-md text-left ${i === sel ? "ring-2 ring-blue-600 ring-offset-2" : "cursor-pointer opacity-80"}`}>
+          <div key={s.id} role="button" tabIndex={0} onClick={() => setSel(i)} onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && setSel(i)} className={`w-[72%] max-w-[300px] shrink-0 snap-center rounded-md text-left ${i === sel ? "ring-2 ring-brand-600 ring-offset-2" : "cursor-pointer opacity-80"}`}>
             <SlideView slide={s} theme={design.theme} color={design.color} page={pageOf(design.slides, i)} editable={i === sel} onText={(k, v) => setSlide(i, (x) => ({ ...x, texts: { ...x.texts, [k]: v } }))} onPhoto={i === sel ? onPhoto : undefined} />
             <span className="mt-1 block text-center text-xs text-neutral-500">
               {i + 1}장 · {TEMPLATES[s.template].label}
@@ -353,7 +355,7 @@ export function Editor(props: EditorProps) {
             <p className="text-xs font-semibold text-neutral-500">템플릿 바꾸기</p>
             <div className="mt-1 flex flex-wrap gap-2">
               {[slide.template, ...def.swapWith].map((t) => (
-                <button key={t} onClick={() => setSlide(sel, (s) => switchTemplate(s, t as TemplateId))} className={`rounded-full border px-3 py-1 text-sm ${t === slide.template ? "border-blue-600 bg-blue-50 font-semibold" : "border-neutral-300"}`}>
+                <button key={t} onClick={() => setSlide(sel, (s) => switchTemplate(s, t as TemplateId))} className={`rounded-full border px-3 py-1 text-sm ${t === slide.template ? "border-brand-600 bg-brand-50 font-semibold" : "border-neutral-300"}`}>
                   {TEMPLATES[t as TemplateId].label}
                 </button>
               ))}
@@ -368,7 +370,7 @@ export function Editor(props: EditorProps) {
               <div key={idx} className="space-y-1">
                 <div className="flex gap-2 overflow-x-auto pb-1">
                   {design.photoIds.map((id) => (
-                    <button key={id} onClick={() => onPhoto(idx, { photoId: id, x: 50, y: 50, zoom: 1 })} className={`h-14 w-14 shrink-0 overflow-hidden rounded-lg ${p?.photoId === id ? "ring-2 ring-blue-600" : ""}`}>
+                    <button key={id} onClick={() => onPhoto(idx, { photoId: id, x: 50, y: 50, zoom: 1 })} className={`h-14 w-14 shrink-0 overflow-hidden rounded-lg ${p?.photoId === id ? "ring-2 ring-brand-600" : ""}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={photoSrc(id)} alt="" className="h-full w-full object-cover" />
                     </button>
@@ -413,7 +415,7 @@ export function Editor(props: EditorProps) {
             })}
             <div className="flex gap-2">
               <input value={ask} onChange={(e) => setAsk(e.target.value)} onKeyDown={(e) => e.key === "Enter" && revise()} placeholder="말로 고치기: 예) 더 짧게, 가격 빼 줘" className="min-w-0 flex-1 rounded-lg border border-neutral-300 px-3 py-2 text-[15px]" />
-              <button onClick={revise} disabled={!!busy || !ask.trim()} className="rounded-lg bg-neutral-900 px-3 text-sm font-semibold text-white disabled:opacity-50">
+              <button onClick={revise} disabled={!!busy || !ask.trim()} className="rounded-lg bg-ig px-3 text-sm font-semibold text-white disabled:opacity-50">
                 고치기
               </button>
             </div>
@@ -439,21 +441,21 @@ export function Editor(props: EditorProps) {
           <button onClick={() => savePng([sel])} disabled={!!busy} className="rounded-xl border border-neutral-300 py-3 text-sm font-semibold disabled:opacity-60">
             이 장만 저장
           </button>
-          <button onClick={() => savePng(design.slides.map((_, i) => i))} disabled={!!busy} className="rounded-xl bg-blue-600 py-3 text-sm font-bold text-white disabled:opacity-60">
+          <button onClick={() => savePng(design.slides.map((_, i) => i))} disabled={!!busy} className="rounded-xl bg-brand-600 py-3 text-sm font-bold text-white disabled:opacity-60">
             {busy ?? `전체 ${design.slides.length}장 저장`}
           </button>
         </div>
         <div>
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold text-neutral-500">캡션 + 해시태그</p>
-            <button onClick={copyCaption} className="text-sm font-semibold text-blue-700">
+            <button onClick={copyCaption} className="text-sm font-semibold text-brand-700">
               {copied ? "복사됨 ✓" : "복사"}
             </button>
           </div>
           <p className="mt-1 whitespace-pre-line rounded-lg bg-neutral-50 p-3 text-sm text-neutral-800">
             {props.caption}
             {"\n\n"}
-            <span className="text-blue-700">{props.hashtags.map((t) => `#${t}`).join(" ")}</span>
+            <span className="text-brand-700">{props.hashtags.map((t) => `#${t}`).join(" ")}</span>
           </p>
         </div>
         {props.reelScript && (
@@ -471,6 +473,20 @@ export function Editor(props: EditorProps) {
         )}
         {error && <p className="text-sm text-red-600">{error}</p>}
       </section>
+
+      <SchedulePanel
+        recId={props.recId}
+        format={props.format}
+        date={props.date}
+        time={props.time}
+        caption={props.caption}
+        hashtags={props.hashtags}
+        slideCount={design.slides.length}
+        slideBlanks={blanks}
+        initial={props.schedule}
+        render={renderJpegs}
+        local={local}
+      />
 
       {/* 저장용 실제 크기(1080px) 사본: 화면 밖에 그려 두고 이미지로 바꿔요 */}
       <div aria-hidden style={{ position: "fixed", left: -20000, top: 0, pointerEvents: "none" }}>
