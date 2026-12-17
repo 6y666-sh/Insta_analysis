@@ -4,6 +4,7 @@ import { WelcomeFlow } from "@/components/welcome/WelcomeFlow";
 import { LOGIN_ERRORS as ERRORS } from "@/lib/loginErrors";
 import { Card, Stat } from "@/components/ui";
 import { PILOT_ART } from "@/lib/pilotArt";
+import { Icon } from "@/components/icons";
 import { roundFont } from "@/lib/fonts";
 import { getCurrentAccount } from "@/lib/session";
 import { ensureLatestReport } from "@/lib/report";
@@ -64,15 +65,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
 
         <div className="grid grid-cols-2 gap-3">
           {[
-            { href: profile ? "/week" : "/onboarding", icon: "✨", title: "이번 주 게시물", desc: profile ? "사진만 올리면 완성" : "가게 정보 5분 입력" },
-            { href: "/calendar", icon: "🗓️", title: "콘텐츠 달력", desc: "한 달 일정과 예약" },
-            { href: `/reports/${report.weekStart}`, icon: "📈", title: "성과 리포트", desc: "매주 월요일 갱신" },
-            { href: "/analysis", icon: "🔍", title: "계정 분석", desc: data.competitors.length ? `넣은 계정 ${data.competitors.length}곳` : "비교할 가게 넣기" },
+            { href: profile ? "/week" : "/onboarding", icon: "bulb" as const, tone: "sun" as const, title: "이번 주 게시물", desc: profile ? "사진만 올리면 완성" : "가게 정보 5분 입력" },
+            { href: "/calendar", icon: "calendar" as const, tone: "pink" as const, title: "콘텐츠 달력", desc: "한 달 일정과 예약" },
+            { href: `/reports/${report.weekStart}`, icon: "chart" as const, tone: "pink" as const, title: "성과 리포트", desc: "매주 월요일 갱신" },
+            { href: "/analysis", icon: "search" as const, tone: "pink" as const, title: "계정 분석", desc: data.competitors.length ? `넣은 계정 ${data.competitors.length}곳` : "비교할 가게 넣기" },
           ].map((t) => (
             <Link key={t.title} href={t.href} className="rounded-2xl border border-neutral-100 bg-white p-4 text-center shadow-sm">
-              <div className="text-2xl" aria-hidden>
-                {t.icon}
-              </div>
+              <Icon name={t.icon} tone={t.tone} className="mx-auto h-9 w-9" />
               <div className="mt-1.5 text-base text-neutral-900 font-[family-name:var(--font-round)] font-normal">{t.title}</div>
               <div className="mt-0.5 text-[11px] text-neutral-500">{t.desc}</div>
             </Link>
