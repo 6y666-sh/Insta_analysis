@@ -1,0 +1,62 @@
+# VictoriaLogs + Fluent Bit: 서버의 로그를 한 곳에 모아 검색해요. 127.0.0.1:9428 에만 열려요 (로그인이 없음).
+# 보기: ssh -N -L 9428:127.0.0.1:9428 ubuntu@<서버 IP> → http://localhost:9428/select/vmui
+# monitoring/deploy.sh 가 배포 때마다 띄워요. 손으로: cd ~/Insta_analysis/monitoring/victorialogs && docker compose up -d
+#
+#   모으는 것
+#     source="docker"  : 서버의 모든 도커 컨테이너 로그 (container 칸 = 컨테이너 이름)
+#     source="deploys" : 배포 기록 ~/insta-logs/deploys.log
+#     source="collab"  : @cloy 하위 Agent 협업 기록 ~/insta-logs/collab.log
+#     source="syslog" / "auth" / "kernel" : 서버 /var/log 의 syslog, 로그인 기록, 커널(OOM 포함)
+#     source="caddy"   : 바깥 요청 기록 /var/log/caddy/access.log (Caddyfile 에서 파일 로그를 켜야 생겨요, README 참고)
+#   비밀 값(토큰·키·비밀번호)은 보내기 전에 가려요 (redact.lua, 규칙은 mcp/redact.py 와 같아요).
+#
+# 처음 서버에 손으로 만든 ~/victorialogs 와 프로젝트 이름(victorialogs)·컨테이너 이름·볼륨이 같아서,
+# 이걸 띄우면 같은 컨테이너를 새 설정으로 바꿔 끼우고 쌓인 로그는 그대로 남아요.
+name: victorialogs
+
+x-logging: &small-logs
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  victorialogs:
+    image: victoriametrics/victoria-logs:v1.56.0
+    container_name: victorialogs
+    restart: unless-stopped
+    command:
+      - -storageDataPath=/data
+      - -retentionPeriod=14d
+      - -retention.maxDiskSpaceUsageBytes=2GiB
+      - -memory.allowedBytes=120MB
+    ports: ["127.0.0.1:9428:9428"]
+    volumes: [data:/data]
+    # insta-ops: 운영 MCP(ops-mcp)가 http://victorialogs:9428 로 검색해요 (logs_search 도구)
+    networks: [default, insta-ops]
+    mem_limit: 256m
+    logging: *small-logs
+
+  fluent-bit:
+    image: fluent/fluent-bit:5.2.2
+    container_name: victorialogs-collector
+    restart: unless-stopped
+    depends_on: [victorialogs]
+    command: ["/fluent-bit/bin/fluent-bit", "-c", "/fluent-bit/etc/fluent-bit.conf"]
+    volumes:
+      - ./fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf:ro
+      - ./parsers.conf:/fluent-bit/etc/app-parsers.conf:ro
+      - ./name.lua:/fluent-bit/etc/name.lua:ro
+      - ./redact.lua:/fluent-bit/etc/redact.lua:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - ${INSTA_LOG_DIR:-../../../insta-logs}:/host/insta-logs:ro
+      - ${HOST_VAR_LOG:-/var/log}:/host/var/log:ro
+      - state:/state
+    mem_limit: 96m
+    logging: *small-logs
+
+volumes:
+  data:
+  state:
+
+networks:
+  insta-ops:
+    external: true

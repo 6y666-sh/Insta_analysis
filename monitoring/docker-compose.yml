@@ -3,7 +3,8 @@
 #
 #   [인스타 앱·@cloy·Caddy] ──로그──▶ logtail ──▶ ~/insta-logs/*.log ──▶ zabbix-agent2 ──▶ zabbix-server ──▶ postgres
 #                                                                            (CPU·메모리·디스크·컨테이너 상태도)
-#   @cloy(LangGraph) ──MCP(streamable http)──▶ ops-mcp ──▶ Zabbix API + 컨테이너 로그 + 로그 파일
+#   @cloy(LangGraph) ──MCP(streamable http)──▶ ops-mcp ──▶ Zabbix API + 컨테이너 로그 + 로그 파일 + VictoriaLogs 검색
+#   서버 전체 로그 → Fluent Bit → VictoriaLogs 는 victorialogs/docker-compose.yml (deploy.sh 가 같이 띄워요)
 #
 # 바깥에 여는 포트는 없어요. 웹 화면은 서버 안 127.0.0.1:8081 (SSH 터널로 봐요).
 # 비밀 값은 이 폴더의 .env (deploy.sh 가 처음 한 번 만들어요, git 에 안 올라가요).
@@ -115,6 +116,7 @@ services:
       HOST_LOG_DIR: /var/log/host
       LOG_CONTAINERS: ${LOG_CONTAINERS:-app,cron,agora-insta-agent,zabbix-server}
       APP_URL: ${APP_URL:-https://150-109-238-40.sslip.io}
+      VLOGS_URL: ${VLOGS_URL:-http://victorialogs:9428}   # logs_search 도구 (victorialogs/ 묶음, insta-ops 네트워크)
       MCP_TOKEN: ${OPS_MCP_TOKEN}
     ports:
       - "127.0.0.1:8765:8765"       # 서버 안에서 시험할 때만 (바깥 X)

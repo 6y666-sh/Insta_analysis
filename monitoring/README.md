@@ -71,6 +71,7 @@ ssh -L 8081:127.0.0.1:8081 ubuntu@<서버 IP>
 | `recent_deploys` | 최근 배포 기록 |
 | `http_check` | 서비스 주소(APP_URL) 응답 코드·시간 |
 | `deploy_check` | 배포 전/후 비교 판정 `ok / warn / fail` + 이유 |
+| `logs_search` | VictoriaLogs 에서 서버 전체 로그 찾기 (LogsQL, 14일, 최대 300줄) |
 
 안전장치: 쓰기 도구 없음, 경로를 인자로 받지 않음(정해 둔 목록만), 로그의 토큰·키·비밀번호는 가림(`mcp/redact.py`), 지시처럼 보이는 로그 줄도 가림(프롬프트 주입 막기, `defang`),
 한 번에 최대 300줄, Bearer 토큰 없으면 401, 포트는 서버 안(127.0.0.1)과 도커 네트워크 `insta-ops`에만.
@@ -103,7 +104,7 @@ Agora에서 @cloy에게 "서버 괜찮아?", "방금 배포 잘 됐어?"처럼 �
 ## 앱 기록·상태 확인·오류 메일
 
 - **상태 확인:** `GET /api/health` 는 앱과 DB(Supabase)가 모두 답하면 200, 아니면 503이에요. 서버의 Uptime Kuma 가 1분마다 봐요.
-- **앱 기록:** `src/lib/ops/log.ts` 가 한 줄 JSON 으로 남기고, 서버의 Fluent Bit 가 VictoriaLogs 로 보내요. 캡션·이름·토큰은 남기지 않아요.
+- **앱 기록:** `src/lib/ops/log.ts` 가 한 줄 JSON 으로 남기고, Fluent Bit 가 VictoriaLogs 로 보내요 (아래 "모든 로그를 VictoriaLogs 에서"). 캡션·이름·토큰은 남기지 않아요.
 
 | `event` | 언제 |
 |---|---|
@@ -117,3 +118,59 @@ Agora에서 @cloy에게 "서버 괜찮아?", "방금 배포 잘 됐어?"처럼 �
 
 - **오류 메일:** 서버 `~/Insta_analysis/.env` 에 `SMTP_USER`, `SMTP_PASSWORD`(구글 앱 비밀번호)가 있으면 앱 오류를 메일로 보내요.
   같은 오류는 6시간에 한 번, 전체는 한 시간에 10통까지예요. 비밀번호는 git 에 올리지 마세요.
+
+## 모든 로그를 VictoriaLogs 에서
+
+`victorialogs/` 의 Fluent Bit 가 서버 로그를 모두 모아 VictoriaLogs 로 보내요. `deploy.sh` 가 배포 때마다 같이 띄워요.
+보존 14일(디스크 최대 2GiB), 메모리 상한 VictoriaLogs 256MB · Fluent Bit 96MB.
+
+| `source` | 무엇 | 칸 |
+|---|---|---|
+| `docker` | 서버의 모든 도커 컨테이너 로그 | `container`(이름), `stream`. 앱은 `level`·`event`·`ok`·`ms` 등도 |
+| `deploys` | 배포 기록 `~/insta-logs/deploys.log` | |
+| `collab` | @cloy 하위 Agent 협업 기록 `~/insta-logs/collab.log` | |
+| `syslog` / `auth` / `kernel` | 서버 `/var/log` 의 syslog, 로그인 기록, 커널(OOM) | 붙인 뒤부터 쌓여요 |
+| `caddy` | 바깥 요청 기록 (아래처럼 Caddy 파일 로그를 켜야 생겨요) | `status`, `request.uri`, `duration` |
+
+토큰·키·비밀번호는 보내기 전에 가려요 (`victorialogs/redact.lua`, 규칙은 `mcp/redact.py` 와 같아요).
+
+보기 (내 PC): `ssh -N -L 9428:127.0.0.1:9428 ubuntu@<서버 IP>` → http://localhost:9428/select/vmui
+
+찾는 예:
+
+```
+level:="error"                                      # 앱 오류
+container:="agora-insta-agent" error                # @cloy 오류
+source:="kernel" "Out of memory"                    # 메모리 부족으로 죽은 프로세스
+source:="auth" "Failed password"                    # SSH 로그인 실패
+source:="caddy" status:>=500                        # 바깥에서 본 5xx
+error | stats by (container) count() n              # 컨테이너별 오류 개수
+```
+
+@cloy 도 운영 MCP 의 `logs_search` 로 같은 검색을 해요 ("어제 결제 오류 있었어?").
+
+### Caddy 접속 기록 켜기 (서버에서 한 번)
+
+Caddy 설정은 저장소 밖(`/etc/caddy/Caddyfile`)이라 손으로 넣어요. 앱 사이트 블록 안에 아래를 더해요.
+
+```
+log {
+	output file /var/log/caddy/access.log {
+		roll_size 20MiB
+		roll_keep 3
+	}
+	format json
+}
+```
+
+```bash
+sudo mkdir -p /var/log/caddy && sudo chown caddy:caddy /var/log/caddy
+sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+```
+
+`Authorization`·`Cookie` 헤더는 Caddy 가 알아서 `REDACTED` 로 적어요. Zabbix 의 Caddy 5xx 항목도 이 파일을 읽어요.
+
+### 예전 `~/victorialogs` 폴더
+
+처음에 서버에서 손으로 만든 묶음과 프로젝트 이름·컨테이너 이름·볼륨이 같아서, 배포가 같은 컨테이너를 새 설정으로 바꿔 끼워요.
+쌓인 로그는 그대로 남아요. 그 뒤로는 `~/victorialogs` 에서 `docker compose` 를 돌리지 마세요 (옛 설정으로 돌아가요). 폴더는 지워도 돼요.
