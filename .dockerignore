@@ -5,7 +5,8 @@ node_modules
 .claude
 .vercel
 .env
-.env*.local
+.env.*
+!.env.example
 automation-data*
 *.tsbuildinfo
 npm-debug.log*
@@ -13,3 +14,4 @@ npm-debug.log*
 agent
 monitoring
 **/.env
+**/.env.save*
