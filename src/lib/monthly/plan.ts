@@ -1,5 +1,5 @@
 import { modelFor, trackUsage } from "@/lib/ai/models";
-import Anthropic from "@anthropic-ai/sdk";
+import { aiClient } from "@/lib/ai/client";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { Category, ContentType } from "../types";
@@ -282,7 +282,7 @@ export async function generateContentPlan(ctx: PlanContext): Promise<{ plan: Con
   const usable = ctx.formulas.filter((f) => usableFormula(f, ctx.profile));
   if (usable.length === 0) return fallback();
   try {
-    const client = new Anthropic();
+    const client = aiClient("monthlyPlan");
     const quota = typeQuota(ctx.profile?.canShoot.video ?? true);
     const payload = {
       업종: CATEGORY_LABEL[ctx.category],

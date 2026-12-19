@@ -21,6 +21,8 @@ export interface LoginInput {
 
 /** 저장소 추상화 — 목업(메모리)과 Supabase 구현이 같은 인터페이스를 씁니다 */
 export interface Store {
+  /** 데이터베이스가 답하는지 확인 (못 쓰면 던져요) */
+  ping(): Promise<void>;
   getAccount(accountId: string): Promise<Account | null>;
   upsertAccountFromLogin(input: LoginInput): Promise<Account>;
   updateCategory(accountId: string, category: Category): Promise<void>;

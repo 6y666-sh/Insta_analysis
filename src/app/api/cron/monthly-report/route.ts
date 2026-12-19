@@ -2,13 +2,14 @@ import { NextResponse } from "next/server";
 import { isMockMode } from "@/lib/config";
 import { getStore } from "@/lib/store";
 import { generateMonthlyReport, lastCompletedMonth } from "@/lib/monthly";
+import { withJobLog } from "@/lib/ops/job";
 import { isAuthorizedCron } from "../auth";
 import { getPlan } from "@/lib/billing";
 
 export const maxDuration = 300;
 
 /** 매달 1일 오전 9시(KST): 지난달 분석 + 다음 달 제안 콘텐츠 목록 생성. 게시물 초안은 마케터가 버튼을 누를 때 만듭니다 */
-export async function GET(req: Request) {
+export const GET = withJobLog("monthly-report", async (req) => {
   if (!isAuthorizedCron(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (isMockMode()) return NextResponse.json({ skipped: "mock mode" });
   const store = getStore();
@@ -27,4 +28,4 @@ export async function GET(req: Request) {
     }
   }
   return NextResponse.json({ month, done });
-}
+});

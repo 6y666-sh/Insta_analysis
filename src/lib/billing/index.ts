@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { isMockMode } from "../config";
 import { hmac } from "../crypto";
+import { logEvent } from "../ops/log";
 import { getStore } from "../store";
 import type { Account } from "../types";
 import {
@@ -87,10 +88,12 @@ async function charge(sub: Subscription, plan: PaidPlanId, amount: number, kind:
   try {
     const r = await chargeBilling({ billingKey: sub.billingKey, customerKey: sub.customerKey, amount, orderId, orderName: `인스타파일럿 ${PLANS[plan].name} ${kind === "upgrade" ? "요금제 변경 차액" : "월 구독"}` });
     await store.savePayment({ ...base, status: "done", paymentKey: r.paymentKey, approvedAt: r.approvedAt });
+    logEvent("billing", "결제 끝", { ok: true, order_id: orderId, plan, kind, amount });
     return { ok: true };
   } catch (e) {
     const reason = e instanceof TossError ? e.message : "결제 중 문제가 생겼어요.";
     if (!(e instanceof TossError)) console.error("결제 오류", sub.accountId, e);
+    logEvent("billing", `결제 실패: ${reason}`, { ok: false, order_id: orderId, plan, kind, amount }, "warn");
     await store.savePayment({ ...base, status: "failed", failReason: reason });
     return { ok: false, reason };
   }

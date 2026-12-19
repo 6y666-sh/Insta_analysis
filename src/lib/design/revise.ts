@@ -1,5 +1,5 @@
 import { modelFor, noteFallback, trackUsage } from "@/lib/ai/models";
-import Anthropic from "@anthropic-ai/sdk";
+import { aiClient } from "@/lib/ai/client";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { aiEnabled } from "../config";
@@ -28,7 +28,7 @@ export async function reviseTexts(template: TemplateId, texts: Record<string, st
   try {
     const tone = TONES[normalizeTone(profile?.tone)];
     const fields = TEMPLATES[template].fields.map((f) => ({ key: f.key, 설명: f.label, max: f.max, 지금: texts[f.key] ?? "" }));
-    const response = await new Anthropic().beta.messages.parse({
+    const response = await aiClient("revise").beta.messages.parse({
       model: await modelFor("revise"),
       max_tokens: 4000,
       system: SYSTEM,

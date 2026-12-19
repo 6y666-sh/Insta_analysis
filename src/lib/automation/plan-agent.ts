@@ -1,4 +1,5 @@
-import Anthropic from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
+import { aiClient } from "@/lib/ai/client";
 import { z } from "zod";
 import { modelFor, trackUsage } from "@/lib/ai/models";
 import { addDays } from "../dates";
@@ -36,7 +37,7 @@ export interface AgentTrace {
 export type AgentModelCall = (req: { system: string; tools: Anthropic.Tool[]; messages: Anthropic.MessageParam[] }) => Promise<Anthropic.Message>;
 
 export const claudeAgentCall: AgentModelCall = async ({ system, tools, messages }) => {
-  const client = new Anthropic();
+  const client = aiClient("automationPlan");
   const response = await client.messages.create({
     model: await modelFor("automationPlan"),
     max_tokens: 16000,

@@ -1,5 +1,5 @@
 import { modelFor, trackUsage } from "@/lib/ai/models";
-import Anthropic from "@anthropic-ai/sdk";
+import { aiClient } from "@/lib/ai/client";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { Category } from "../types";
@@ -330,7 +330,7 @@ export function draftPayload(item: ContentPlanItem, ctx: DraftContext) {
 }
 
 async function callClaude(item: ContentPlanItem, ctx: DraftContext, feedback?: string) {
-  const client = new Anthropic();
+  const client = aiClient("monthlyDraft");
   const payload = draftPayload(item, ctx);
   const response = await client.beta.messages.parse({
     model: await modelFor("monthlyDraft"),

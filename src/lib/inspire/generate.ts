@@ -1,5 +1,5 @@
 import { modelFor, trackUsage } from "@/lib/ai/models";
-import Anthropic from "@anthropic-ai/sdk";
+import { aiClient } from "@/lib/ai/client";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { Category, Post } from "../types";
@@ -66,7 +66,7 @@ function userContent(input: InspireInput, feedback?: string) {
 }
 
 async function callClaude(input: InspireInput, feedback?: string) {
-  const client = new Anthropic();
+  const client = aiClient("inspire");
   const response = await client.beta.messages.parse({
     model: await modelFor("inspire"),
     max_tokens: 16000,

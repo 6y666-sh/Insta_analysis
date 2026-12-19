@@ -1,7 +1,8 @@
 import { checkContent } from "./checks";
 import type { ApprovalCard } from "./approval";
+import { logError, logEvent } from "../ops/log";
 import { getStore } from "../store";
-import { PublishError, makeGraphPublisher, type Publisher, type PublishTarget } from "./publish/publisher";
+import { PublishError, makeGraphPublisher, publishEnabled, type Publisher, type PublishTarget } from "./publish/publisher";
 import { automationStore, RunLog, stopReason, writeStop } from "./storage";
 
 /**
@@ -108,7 +109,11 @@ export async function publishDueNow(now = new Date()) {
   const accountId = process.env.AUTOMATION_ACCOUNT_ID?.trim() || (await store.listAccountIds())[0];
   const account = accountId ? await store.getAccount(accountId) : null;
   const token = account ? await store.getAccessToken(account.id) : null;
+  const started = Date.now();
   const r = await runPublishScheduler({ publisher: makeGraphPublisher(), target: account && token ? { igUserId: account.igUserId, accessToken: token } : null, now });
+  const failed = r.counts.bad;
+  if (failed) logError("publish", "예약 게시물을 올리지 못했어요. 자동화 화면의 실행 기록을 확인해 주세요", undefined, { ok: false, published: r.published, failed, stopped: r.stopped, ms: Date.now() - started });
+  else if (r.published) logEvent("publish", `예약 게시물 ${r.published}개 올림`, { ok: true, published: r.published, dry_run: !publishEnabled(), ms: Date.now() - started });
   return { busy: false, ...r };
 }
 
@@ -122,8 +127,7 @@ export function startAutoPublishTicker(intervalMs = 60_000) {
   g.__autoPublishTicker = setInterval(async () => {
     try {
       if ((await stopReason()) || !(await hasDueCards())) return;
-      const r = await publishDueNow();
-      if (!r.busy) console.log(`[자동 발행] ${r.published}개 올림${r.stopped ? " · 멈춤" : ""}`);
+      await publishDueNow();
     } catch (e) {
       console.error("[자동 발행] 오류", e);
     }
