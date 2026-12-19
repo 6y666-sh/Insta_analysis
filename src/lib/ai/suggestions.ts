@@ -1,5 +1,5 @@
 import { modelFor, trackUsage } from "@/lib/ai/models";
-import Anthropic from "@anthropic-ai/sdk";
+import { aiClient } from "@/lib/ai/client";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { Suggestion } from "../types";
@@ -45,7 +45,7 @@ export async function generateSuggestions(input: SuggestionInput): Promise<Sugge
     return { suggestions: ruleBasedSuggestions(input), source: "rule" };
   }
   try {
-    const client = new Anthropic();
+    const client = aiClient("suggestions");
     const response = await client.beta.messages.parse({
       model: await modelFor("suggestions"),
       max_tokens: 16000,

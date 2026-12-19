@@ -1,5 +1,5 @@
 import { modelFor, trackUsage } from "@/lib/ai/models";
-import Anthropic from "@anthropic-ai/sdk";
+import { aiClient } from "@/lib/ai/client";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { BenchmarkStrategy, Category, ContentType, StrategyItem, WeeklyPlanItem } from "../types";
@@ -127,7 +127,7 @@ export async function generateStrategy(p: CategoryPatterns, me: MyStats, categor
   const fallback = () => ruleStrategy(p, me, category, weekStart);
   if (!aiEnabled()) return fallback();
   try {
-    const client = new Anthropic();
+    const client = aiClient("strategy");
     const payload = {
       업종: CATEGORY_LABEL[category],
       잘된계정공통: {

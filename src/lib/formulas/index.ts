@@ -1,5 +1,5 @@
 import { modelFor, trackUsage } from "@/lib/ai/models";
-import Anthropic from "@anthropic-ai/sdk";
+import { aiClient } from "@/lib/ai/client";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { Category, ContentType } from "../types";
@@ -141,7 +141,7 @@ const SYSTEM = `당신은 동네 소상공인(카페·네일숍·뷰티숍) 인�
 async function refineWithAi(formulas: Formula[], category: Category): Promise<Formula[] | null> {
   if (!aiEnabled() || formulas.length === 0) return null;
   try {
-    const client = new Anthropic();
+    const client = aiClient("formulas");
     const payload = {
       업종: CATEGORY_LABEL[category],
       묶음: formulas.map((f) => ({

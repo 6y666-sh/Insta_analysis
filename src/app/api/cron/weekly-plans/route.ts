@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { isMockMode } from "@/lib/config";
 import { getStore } from "@/lib/store";
 import { ensureWeeklyPlan } from "@/lib/weekly";
+import { withJobLog } from "@/lib/ops/job";
 import { isAuthorizedCron } from "../auth";
 
 export const maxDuration = 300;
 
 /** 매주 월요일 새벽 6시(KST): 사장님마다 이번 주 추천 3개 + 초안 만들기 */
-export async function GET(req: Request) {
+export const GET = withJobLog("weekly-plans", async (req) => {
   if (!isAuthorizedCron(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (isMockMode()) return NextResponse.json({ skipped: "mock mode" });
   const store = getStore();
@@ -23,4 +24,4 @@ export async function GET(req: Request) {
     }
   }
   return NextResponse.json({ done });
-}
+});

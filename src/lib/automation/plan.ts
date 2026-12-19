@@ -1,5 +1,5 @@
 import { modelFor, trackUsage } from "@/lib/ai/models";
-import Anthropic from "@anthropic-ai/sdk";
+import { aiClient } from "@/lib/ai/client";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { addDays } from "../dates";
@@ -219,7 +219,7 @@ export type PlanGenerator = (prompt: { system: string; user: string }) => Promis
 
 /** Claude로 캘린더 만들기 (도구 없음, 구조화 출력) */
 export const claudeGenerator: PlanGenerator = async ({ system, user }) => {
-  const client = new Anthropic();
+  const client = aiClient("automationPlan");
   const response = await client.beta.messages.parse({
     model: await modelFor("automationPlan"),
     max_tokens: 8000,

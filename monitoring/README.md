@@ -99,3 +99,21 @@ Agora에서 @cloy에게 "서버 괜찮아?", "방금 배포 잘 됐어?"처럼 �
   (postgres 150MB, ops-mcp 60MB, zabbix-server 56MB, web 54MB, logtail 30MB, agent2 11MB).
 - 에이전트가 컨테이너라서 디스크 사용률은 `/` 대신 서버 디스크에 붙은 `/insta-logs` 기준으로 봐요.
 - 서버에 `/var/log/caddy`가 없어서 Caddy 5xx 항목은 Caddyfile에 파일 로그를 켜기 전까진 "지원 안 됨"으로 보여요.
+
+## 앱 기록·상태 확인·오류 메일
+
+- **상태 확인:** `GET /api/health` 는 앱과 DB(Supabase)가 모두 답하면 200, 아니면 503이에요. 서버의 Uptime Kuma 가 1분마다 봐요.
+- **앱 기록:** `src/lib/ops/log.ts` 가 한 줄 JSON 으로 남기고, 서버의 Fluent Bit 가 VictoriaLogs 로 보내요. 캡션·이름·토큰은 남기지 않아요.
+
+| `event` | 언제 |
+|---|---|
+| `job` | 크론 작업 (수집·리포트·추천·결제일 확인): `name`, `ok`, `ms`, 개수(`n_*`) |
+| `ai` | Claude 호출: `name`(기능), `model`, `ok`, `ms`, 토큰 수 |
+| `publish` / `billing` | 예약 게시 / 결제 결과 |
+| `app_error` / `request_error` | `console.error` / 잡지 못한 오류 (스택 포함) |
+| `health` / `alert_mail` | DB 확인 실패 / 알림 메일 실패 |
+
+  찾는 예 (VictoriaLogs): `level:="error"`, `event:="job" ok:="false"`, `event:="ai" name:="suggestions"`
+
+- **오류 메일:** 서버 `~/Insta_analysis/.env` 에 `SMTP_USER`, `SMTP_PASSWORD`(구글 앱 비밀번호)가 있으면 앱 오류를 메일로 보내요.
+  같은 오류는 6시간에 한 번, 전체는 한 시간에 10통까지예요. 비밀번호는 git 에 올리지 마세요.

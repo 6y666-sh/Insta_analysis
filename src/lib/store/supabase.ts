@@ -94,6 +94,9 @@ export class SupabaseStore implements Store {
     this.sb = createClient(requireEnv("SUPABASE_URL"), requireEnv("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
   }
 
+  async ping() {
+    check(await this.sb.from("accounts").select("id").limit(1));
+  }
   async getAccount(accountId: string) {
     const data = check(await this.sb.from("accounts").select("*").eq("id", accountId).maybeSingle());
     return data ? toAccount(data) : null;

@@ -241,6 +241,7 @@ export class MockStore implements Store {
   async getAccessToken() {
     return "mock-token";
   }
+  async ping() {}
   async listAccountIds() {
     return [...db().accounts.keys()];
   }

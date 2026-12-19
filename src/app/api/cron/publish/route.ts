@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { publishDueNow } from "@/lib/automation/scheduler";
+import { withJobLog } from "@/lib/ops/job";
 import { isAuthorizedCron } from "../auth";
 
 export const maxDuration = 300;
@@ -10,7 +11,7 @@ export const maxDuration = 300;
  * 승인된 카드만, 예약 시각이 지난 것만 발행해요. 멈춤 파일이 있으면 아무것도 하지 않아요.
  * 발행 계정은 AUTOMATION_ACCOUNT_ID (비우면 첫 연결 계정)
  */
-export async function GET(req: Request) {
+export const GET = withJobLog("publish", async (req) => {
   if (!isAuthorizedCron(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   return NextResponse.json(await publishDueNow());
-}
+});
