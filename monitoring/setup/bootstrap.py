@@ -35,16 +35,18 @@ ROLE = "MCP read-only"
 READ_METHODS = ["host.get", "hostgroup.get", "item.get", "history.get", "trend.get",
                 "trigger.get", "problem.get", "event.get", "httptest.get"]
 
+# 트리거 식에 nodata() 를 같이 쓰는 이유: Zabbix 는 새 값이 올 때만 식을 다시 계산해요. 로그가 멈추면 새 값이 없어서
+# count() 만으로는 문제가 끝나도 계속 '열림' 으로 남아요. nodata() 가 들어가면 30초마다 다시 계산해서 저절로 닫혀요.
 LOG_ITEMS = [
     # (이름, 키, 트리거 이름, 트리거 식(뒤에 붙음), 심각도 0~5)
     ("앱 오류 로그", r'logrt["/insta-logs/^app\.log(\.1)?$","(?i)(error|exception|fatal|unhandled|ECONNREFUSED)",,,skip]',
-     "인스타 앱 오류 로그가 5분에 5줄 이상", "count({k},5m)>=5", 3),
+     "인스타 앱 오류 로그가 5분에 5줄 이상", "count({k},5m)>=5 and nodata({k},5m)=0", 3),
     ("@cloy 에이전트 오류 로그", r'logrt["/insta-logs/^agora-insta-agent\.log(\.1)?$","(?i)(error|exception|traceback)",,,skip]',
-     "@cloy 에이전트 오류 로그가 5분에 5줄 이상", "count({k},5m)>=5", 2),
+     "@cloy 에이전트 오류 로그가 5분에 5줄 이상", "count({k},5m)>=5 and nodata({k},5m)=0", 2),
     ("Caddy 5xx 응답", r'log[/var/log/host/caddy/access.log,"\"status\":5[0-9]{{2}}",,,skip]',
-     "Caddy 가 5분에 5xx 를 3번 이상 응답", "count({k},5m)>=3", 4),
+     "Caddy 가 5분에 5xx 를 3번 이상 응답", "count({k},5m)>=3 and nodata({k},5m)=0", 4),
     ("커널 메모리 부족(OOM)", r'log[/var/log/host/syslog,"(?i)(out of memory|oom-kill|killed process)",,,skip]',
-     "서버 메모리 부족으로 프로세스가 죽음", "count({k},15m)>0", 4),
+     "서버 메모리 부족으로 프로세스가 죽음", "count({k},15m)>0 and nodata({k},15m)=0", 4),
 ]
 
 
@@ -122,8 +124,12 @@ def ensure_log_items(z: Zabbix, hostid: str) -> None:
                                    "delay": "30s", "history": "7d", "tags": [{"tag": "source", "value": "log"}]})
             print("로그 항목:", name)
         full = expr.format(k=f"/{HOST}/{key}")
-        t = one(z, "trigger.get", {"hostids": hostid, "filter": {"description": [tname]}, "output": ["triggerid"]})
-        if not t:
+        t = one(z, "trigger.get", {"hostids": hostid, "filter": {"description": [tname]},
+                                    "output": ["triggerid", "expression"], "expandExpression": True})
+        if t and t["expression"] != full:  # 이미 만든 트리거도 식이 바뀌면 고쳐요
+            z.call("trigger.update", {"triggerid": t["triggerid"], "expression": full})
+            print("트리거 식을 고쳤어요:", tname)
+        elif not t:
             z.call("trigger.create", {"description": tname, "expression": full, "priority": sev,
                                       "manual_close": 1, "tags": [{"tag": "source", "value": "log"}]})
             print("트리거:", tname)

@@ -8,6 +8,7 @@ import asyncio
 import json
 import os
 import re
+import time
 import uuid
 
 import httpx
@@ -66,34 +67,66 @@ def text_of(msg) -> str:
 
 
 # ---------------------------------------------------------------------------
+# MCP 도구 목록 재사용
+#   langgraph 는 요청(Agent Card 확인 포함)마다 그래프를 새로 불러요. 그때마다 MCP 서버에 다시 접속하면 0.4초~2분이 걸리고,
+#   0.25초만 넘어도 'Slow graph load' 가 오류로 적혀 장애 알림이 반복돼요. 그래서 목록을 기억해 두고 다시 써요.
+#   오래된 목록은 바로 쓰면서 뒤에서 새로 받고, 못 받으면 쓰던 목록을 계속 써요.
+#   (도구를 실제로 부를 때는 어댑터가 그때그때 새 세션을 열어서, 목록을 오래 들고 있어도 괜찮아요)
+# ---------------------------------------------------------------------------
+MCP_LIST_TIMEOUT = float(os.environ.get("MCP_LIST_TIMEOUT_SEC", "10"))   # 목록 받기 제한 시간
+MCP_LIST_TTL = float(os.environ.get("MCP_LIST_TTL_SEC", "600"))          # 이보다 오래되면 뒤에서 새로 받기
+MCP_RETRY_SEC = 60                                                       # 실패하면 이만큼 쉬었다가 다시
+
+
+class ToolList:
+    """MCP 서버 하나의 도구 목록. get() 은 받아 둔 목록이 있으면 기다리지 않고 돌려줘요."""
+
+    def __init__(self, name: str, url: str, token: str) -> None:
+        self.name, self.url, self.token = name, url, token
+        self.tools: list = []
+        self.next_try = 0.0
+        self._task: asyncio.Task | None = None
+
+    async def _fetch(self) -> list:
+        client = MultiServerMCPClient({self.name: {
+            "transport": "streamable_http", "url": self.url,
+            "headers": {"Authorization": f"Bearer {self.token}"}}})
+        return await client.get_tools()
+
+    async def _refresh(self) -> None:
+        self.next_try = time.monotonic() + MCP_RETRY_SEC  # 받는 동안 온 다른 요청이 또 접속하지 않게 먼저 미뤄요
+        try:
+            self.tools = await asyncio.wait_for(self._fetch(), MCP_LIST_TIMEOUT)
+            self.next_try = time.monotonic() + MCP_LIST_TTL
+        except Exception as e:  # noqa: BLE001  서버가 꺼져 있어도 에이전트는 떠야 해요
+            print(f"[cloy] MCP 도구 목록 받기 실패 ({self.name}): {type(e).__name__}, "
+                  f"{'쓰던 목록을 계속 써요' if self.tools else '도구 없이 떠요'}", flush=True)
+
+    async def get(self) -> list:
+        if time.monotonic() >= self.next_try:
+            if self.tools:
+                self._task = asyncio.create_task(self._refresh())
+            else:
+                await self._refresh()
+        return self.tools
+
+
+# ---------------------------------------------------------------------------
 # 운영 MCP (monitoring/ 의 ops-mcp, 읽기 전용 도구 14개)
 # ---------------------------------------------------------------------------
 OPS_MCP_URL = os.environ.get("OPS_MCP_URL", "")
 OPS_MCP_TOKEN = os.environ.get("OPS_MCP_TOKEN", "")
-_ops_cache: dict[str, object] = {}
+_ops = ToolList("ops", OPS_MCP_URL, OPS_MCP_TOKEN)
 
 
 async def ops_tools() -> list:
     """운영 MCP 도구. 꺼져 있어도 에이전트는 떠야 해서 실패하면 빈 목록이에요."""
-    if not OPS_MCP_URL:
-        return []
-    try:
-        client = MultiServerMCPClient({"ops": {
-            "transport": "streamable_http", "url": OPS_MCP_URL,
-            "headers": {"Authorization": f"Bearer {OPS_MCP_TOKEN}"}}})
-        tools = await client.get_tools()
-        _ops_cache.update({t.name: t for t in tools})
-        return tools
-    except Exception as e:  # noqa: BLE001
-        print(f"[cloy] 운영 MCP 연결 실패 ({OPS_MCP_URL}): {e}", flush=True)
-        return []
+    return await _ops.get() if OPS_MCP_URL else []
 
 
 async def ops_call(name: str, args: dict | None = None) -> dict:
     """운영 MCP 도구 하나를 코드에서 직접 불러 JSON 으로 받아요 (감시 루프·배포 확인용)."""
-    if name not in _ops_cache:
-        await ops_tools()
-    tool = _ops_cache.get(name)
+    tool = next((t for t in await ops_tools() if t.name == name), None)
     if tool is None:
         return {"error": f"운영 MCP 도구 {name} 를 못 찾았어요"}
     res = await tool.ainvoke(args or {})

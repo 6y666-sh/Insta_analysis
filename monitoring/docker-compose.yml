@@ -7,7 +7,7 @@
 #
 # 바깥에 여는 포트는 없어요. 웹 화면은 서버 안 127.0.0.1:8081 (SSH 터널로 봐요).
 # 비밀 값은 이 폴더의 .env (deploy.sh 가 처음 한 번 만들어요, git 에 안 올라가요).
-# 서버 메모리(2GB)가 작아서 컨테이너마다 메모리 상한을 걸었어요. 상한 합계 약 1GB, 실제 사용은 보통 500MB 안팎.
+# 서버 메모리(2GB)가 작아서 컨테이너마다 메모리 상한을 걸었어요. 상한 합계 약 1.1GB, 실제 사용은 보통 500MB 안팎.
 
 name: insta-monitoring
 
@@ -123,7 +123,7 @@ services:
       - ${INSTA_LOG_DIR:-../../insta-logs}:/insta-logs:ro
       - /var/log:/var/log/host:ro
     networks: [default, insta-ops]
-    mem_limit: 128m
+    mem_limit: 256m                 # 평소 110MB 안팎. 128m 일 때 넘쳐서 죽은 적이 있어요 (12-24)
     logging: *small-logs
 
 volumes:
