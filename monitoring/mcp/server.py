@@ -4,6 +4,7 @@
      ├─ Zabbix API  : 개요·문제·이벤트·최신 값·기록·Zabbix 가 모은 로그 줄
      ├─ 도커 소켓   : 컨테이너 상태·로그 (LOG_CONTAINERS 에 적은 것만)
      ├─ 로그 파일   : ~/insta-logs(컨테이너 로그·배포 기록), /var/log(syslog·Caddy)
+     ├─ VictoriaLogs: 서버 전체 로그 검색 (컨테이너·배포·협업·syslog·auth·kernel·Caddy, 14일)
      └─ 배포 확인   : 배포 전/후 비교해서 ok / warn / fail 판정
 
 원칙
@@ -14,6 +15,7 @@
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import time
@@ -32,6 +34,7 @@ KST = timezone(timedelta(hours=9))
 LOG_DIR = os.environ.get("LOG_DIR", "/insta-logs")
 HOST_LOG_DIR = os.environ.get("HOST_LOG_DIR", "/var/log/host")
 APP_URL = os.environ.get("APP_URL", "").rstrip("/")
+VLOGS_URL = os.environ.get("VLOGS_URL", "http://victorialogs:9428").rstrip("/")
 MAX_LINES = 300
 SEVERITY = ["분류 없음", "정보", "경고", "보통", "높음", "재해"]
 ERROR_RE = re.compile(
@@ -54,6 +57,7 @@ mcp = MCPServer(
     instructions=(
         "인스타파일럿 텐센트 서버의 운영 정보(읽기 전용). 장애를 볼 때는 zabbix_overview → zabbix_problems → "
         "error_summary → container_logs 순서로, 배포 직후에는 deploy_check 를 먼저 부르세요. "
+        "몇 시간~며칠 전 일이나 여러 컨테이너·서버 로그를 한꺼번에 찾을 때는 logs_search(VictoriaLogs)를 쓰세요. "
         "시각은 모두 한국 시간(KST)이에요."
     ),
 )
@@ -327,6 +331,57 @@ def error_summary(since_minutes: int = 30) -> dict:
         out[name] = {"lines": total, "error_lines": len(errs),
                      "top": [{"count": c, "message": m} for m, c in norm.most_common(5)]}
     return {"since": _kst(since), "containers": out, "note": DATA_NOTE}
+
+
+# ---------------------------------------------------------------------------
+# VictoriaLogs (서버 전체 로그 검색)
+# ---------------------------------------------------------------------------
+# 결과에서 빼는 칸 (내부 값이거나 _stream 과 겹쳐요)
+_VL_SKIP = {"_stream", "_stream_id", "time", "stream"}
+
+
+def _vl_row(row: dict) -> dict:
+    out = {}
+    t = row.get("_time")
+    if t:
+        try:
+            out["time"] = datetime.fromisoformat(t.replace("Z", "+00:00")).astimezone(KST).strftime("%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            out["time"] = t
+    for k, v in row.items():
+        if k in _VL_SKIP or k == "_time":
+            continue
+        out["msg" if k == "_msg" else k] = clean(str(v).rstrip("\n"), 800 if k == "_msg" else 300)
+    return out
+
+
+@mcp.tool()
+def logs_search(query: str = "*", minutes: int = 60, limit: int = 100) -> dict:
+    """VictoriaLogs 에서 서버 전체 로그를 찾아요 (LogsQL, 읽기 전용, 14일 보관).
+    칸: source(docker·deploys·collab·syslog·auth·kernel·caddy), container(컨테이너 이름, 예 insta_analysis-app-1),
+        앱 기록은 level·event·name·ok·ms 칸도 있어요. Caddy 는 status·request.uri·duration.
+    예: 'level:="error"' / 'container:="insta_analysis-app-1" event:="job" ok:="false"' / 'source:="kernel" "Out of memory"'
+        / 'source:="caddy" status:>=500' / 'error | stats by (container) count() n' (개수 세기).
+    minutes 는 지금부터 몇 분 전까지(최대 14일=20160), limit 은 최대 300줄. 최근 것부터 돌려줘요."""
+    minutes = max(1, min(int(minutes), 20160))
+    try:
+        r = httpx.post(f"{VLOGS_URL}/select/logsql/query",
+                       data={"query": query or "*", "start": str(int(time.time()) - minutes * 60),
+                             "limit": str(_clip(limit))}, timeout=20)
+    except httpx.HTTPError as e:
+        return {"error": f"VictoriaLogs 에 닿지 못했어요: {e}"}
+    if r.status_code != 200:
+        return {"error": f"검색 실패 ({r.status_code}): {r.text[:300]}",
+                "hint": "LogsQL 문법을 확인하세요. 칸 값은 field:=\"값\", 글자 찾기는 \"글자\"."}
+    rows = []
+    for ln in r.text.splitlines():
+        try:
+            rows.append(json.loads(ln))
+        except ValueError:
+            continue
+    rows.sort(key=lambda x: x.get("_time", ""), reverse=True)
+    rows = [_vl_row(x) for x in rows[:_clip(limit)]]
+    return {"query": query, "since": _kst(time.time() - minutes * 60), "count": len(rows), "rows": rows, "note": DATA_NOTE}
 
 
 # ---------------------------------------------------------------------------

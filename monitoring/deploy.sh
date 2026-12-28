@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 모니터링 묶음 배포: GitHub Actions(deploy.yml)가 앱 배포 뒤에 불러요. 서버에서 손으로 돌려도 돼요.
 #   1) 처음이면 .env(비밀번호·토큰)를 무작위로 만들어요
-#   2) docker compose 로 Zabbix·logtail·ops-mcp 를 띄워요
+#   2) docker compose 로 Zabbix·logtail·ops-mcp 를 띄워요 (+ victorialogs/ 의 VictoriaLogs·Fluent Bit)
 #   3) setup/bootstrap.py 로 Zabbix 를 설정해요 (여러 번 돌려도 같아요)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -54,3 +54,8 @@ docker compose run --rm --no-deps -v "$PWD/setup:/setup:ro" \
   -e ZBX_ADMIN_PASSWORD="$ZBX_ADMIN_PASSWORD" ops-mcp python -u /setup/bootstrap.py
 
 docker compose ps
+
+# 서버 전체 로그 → VictoriaLogs (Fluent Bit). 실패해도 Zabbix 쪽은 그대로 둬요.
+docker compose -f victorialogs/docker-compose.yml up -d \
+  || echo "VictoriaLogs 묶음을 띄우지 못했어요 (monitoring/victorialogs)"
+docker compose -f victorialogs/docker-compose.yml ps

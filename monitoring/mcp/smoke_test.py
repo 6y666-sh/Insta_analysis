@@ -26,6 +26,7 @@ ARGS = {
     "log_file": {"source": "deploys", "tail": 5},
     "zabbix_log_lines": {"minutes": 60, "limit": 5},
     "deploy_check": {"since_minutes": 3, "baseline_minutes": 30},
+    "logs_search": {"query": "*", "minutes": 30, "limit": 3},
 }
 
 

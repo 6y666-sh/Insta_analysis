@@ -19,6 +19,8 @@ services:
     # 협업 기록(collab.log)·감시 상태를 남기는 곳. logtail 이 쓰는 ~/insta-logs 와 같아서 운영 MCP 로도 읽혀요.
     volumes:
       - ${INSTA_LOG_DIR:-../../insta-logs}:/insta-logs
+    # 2GB 서버라 상한을 걸어요 (평소 350MB 안팎). 넘으면 이 컨테이너만 다시 떠요.
+    mem_limit: 512m
     environment:
       # Agent Card 안의 url 을 공개 https 주소로 (안 넣으면 http://0.0.0.0:2024 가 들어가요)
       LANGGRAPH_API_URL: https://agent.150-109-238-40.sslip.io
