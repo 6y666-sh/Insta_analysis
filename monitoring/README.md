@@ -37,7 +37,7 @@ cd ~/Insta_analysis/monitoring && ./deploy.sh
 4. `setup/bootstrap.py`로 Zabbix를 설정해요 (여러 번 돌려도 같아요).
    - Admin 기본 비밀번호(`zabbix`)를 `.env`의 `ZBX_ADMIN_PASSWORD`로 바꿔요.
    - 호스트 `insta-server` + 템플릿 `Linux by Zabbix agent`, `Docker by Zabbix agent 2`
-   - 로그 항목과 트리거: 앱 오류 로그(5분 5줄 이상), @cloy 오류 로그, Caddy 5xx, 커널 OOM
+   - 로그 항목과 트리거: 앱 오류 로그(5분 5줄 이상), @cloy 오류 로그, Caddy 5xx, 커널 OOM. 새 오류가 5분(OOM은 15분) 동안 없으면 문제가 저절로 닫혀요
    - 웹 시나리오: 서비스 주소가 1분마다 200으로 답하는지, 느린지(3초)
    - MCP용 계정 `mcp-reader`: 역할 `MCP read-only`가 조회 API 9개만 허용해요 (쓰기·화면 로그인 불가)
 5. `ops-mcp.client.env`(운영 MCP 주소·토큰)를 만들어 @cloy가 읽게 해요.

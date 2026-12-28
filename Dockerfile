@@ -18,4 +18,5 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0
 
 EXPOSE 3000
-CMD ["npm", "start"]
+# npm 을 거치지 않고 바로 실행해요. npm 으로 띄우면 재배포로 끌 때마다 "npm error … SIGTERM" 이 찍혀 장애로 잘못 잡혀요.
+CMD ["node", "node_modules/next/dist/bin/next", "start"]

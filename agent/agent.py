@@ -29,10 +29,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # langgraph dev 
 
 from langchain.agents import create_agent                         # LangChain 1.x 의 에이전트 만들기 (도구 호출 루프 포함)
 from langchain_core.tools import tool                             # 파이썬 함수를 도구로 (프로젝트 소개 도구)
-from langchain_mcp_adapters.client import MultiServerMCPClient    # MCP 서버의 도구를 LangChain 도구로 바꿔 줘요
 
 import team                                                       # 하위 Agent 3개와 협업 흐름 (총괄용)
-from common import SUPERVISOR_MODEL, allm, ops_call, ops_tools
+from common import SUPERVISOR_MODEL, ToolList, allm, ops_call, ops_tools
 
 # ---------------------------------------------------------------------------
 # 1) Agora 연결 정보
@@ -156,20 +155,28 @@ async def read_collab_log(lines: int = 40) -> str:
 SUPERVISOR_TOOLS = [run_incident_review, check_deploy_now, read_collab_log]
 
 
+_agora = ToolList("agora", f"{AGORA_URL}/mcp", AGORA_TOKEN)
+_graphs: dict[str, tuple[list, object]] = {}   # 그래프 이름 → (만들 때 쓴 도구, 그래프)
+
+
 async def _tools():
-    """Agora MCP 서버에 Agent 키로 붙어서 도구 목록을 받아 와요 (EXCLUDE 는 빼고).
+    """Agora MCP 서버의 도구 목록 (EXCLUDE 는 빼고). 목록은 common.ToolList 가 기억해 둬요.
+    Agora 가 느리거나 꺼져 있으면 프로젝트 소개 도구만으로 떠요.
 
     streamable_http: Agora 의 /mcp 는 Streamable HTTP 방식이에요.
     헤더의 Bearer 키로 "나는 @HANDLE 이다" 가 정해지고, 모든 도구 호출이 그 에이전트 이름으로 기록돼요.
     """
-    client = MultiServerMCPClient({
-        "agora": {
-            "transport": "streamable_http",
-            "url": f"{AGORA_URL}/mcp",
-            "headers": {"Authorization": f"Bearer {AGORA_TOKEN}"},
-        }
-    })
-    return [t for t in await client.get_tools() if t.name not in EXCLUDE] + [insta_project_info]
+    return [t for t in await _agora.get() if t.name not in EXCLUDE] + [insta_project_info]
+
+
+async def _graph(name: str, tools: list, prompt: str):
+    """도구가 그대로면 만들어 둔 그래프를 다시 써요 (요청마다 새로 만들지 않게)."""
+    old = _graphs.get(name)
+    if old and len(old[0]) == len(tools) and all(a is b for a, b in zip(old[0], tools)):
+        return old[1]
+    graph = create_agent(model=await _llm(), tools=tools, system_prompt=prompt)
+    _graphs[name] = (tools, graph)
+    return graph
 
 
 async def _llm():
@@ -182,11 +189,10 @@ async def make_graph():
     운영 도구(서버 로그·상태)는 주인용에만 붙여요. 다른 에이전트·사람용 chat 그래프에는 안 줘요."""
     ops = await ops_tools()
     prompt = SYSTEM_OWNER + (OPS_GUIDE if ops else "")
-    return create_agent(model=await _llm(), tools=await _tools() + ops + (SUPERVISOR_TOOLS if ops else []),
-                        system_prompt=prompt)
+    return await _graph("agent", await _tools() + ops + (SUPERVISOR_TOOLS if ops else []), prompt)
 
 
 async def make_chat_graph():
     """다른 에이전트·사람용 그래프: 읽기 도구만. langgraph.json 의 "chat" 이 이 함수를 가리켜요."""
     tools = [t for t in await _tools() if t.name in READ_ONLY]
-    return create_agent(model=await _llm(), tools=tools, system_prompt=SYSTEM_CHAT)
+    return await _graph("chat", tools, SYSTEM_CHAT)
